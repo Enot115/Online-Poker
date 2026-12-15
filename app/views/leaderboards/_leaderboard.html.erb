@@ -1,6 +1,6 @@
 <%= turbo_frame_tag "leaderboard" do %>
   <section class="leaderboard-panel" aria-labelledby="leaderboard-title" aria-live="polite">
-    <div class="panel-heading"><h2 id="leaderboard-title">Лидеры по фишкам</h2><span>онлайн</span></div>
+    <div class="panel-heading"><h2 id="leaderboard-title">Лидеры по фишкам</h2><span>топ-10</span></div>
     <% if users.any? %>
       <ol class="leaderboard-list">
         <% users.each_with_index do |user, index| %>

@@ -6,7 +6,7 @@
     <% if @user.errors.any? %>
       <div class="form-errors"><%= @user.errors.full_messages.to_sentence %></div>
     <% end %>
-    <%= form_with model: @user, url: registration_path, class: "auth-form" do |form| %>
+    <%= form_with model: @user, url: registration_path, class: "auth-form", data: { turbo: false } do |form| %>
       <div class="field"><%= form.label :name, "Ваше имя" %><%= form.text_field :name, autocomplete: "name", maxlength: 60, required: true, autofocus: true, placeholder: "Например, Алексей" %></div>
       <div class="field"><%= form.label :email, "Email" %><%= form.email_field :email, autocomplete: "email", required: true, placeholder: "you@example.com" %></div>
       <div class="field"><%= form.label :password, "Пароль" %><%= form.password_field :password, autocomplete: "new-password", minlength: 8, required: true, placeholder: "Не менее 8 символов" %></div>

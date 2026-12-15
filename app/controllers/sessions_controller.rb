@@ -17,7 +17,9 @@ class SessionsController < ApplicationController
   end
 
   def destroy
+    user = current_user
     reset_session
+    ActionCable.server.remote_connections.where(current_user: user).disconnect if user
     redirect_to root_path, notice: "Вы вышли из аккаунта."
   end
 end

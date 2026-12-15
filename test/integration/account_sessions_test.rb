@@ -39,6 +39,14 @@ class AccountSessionsTest < ActionDispatch::IntegrationTest
     assert_select ".form-errors", "Email имеет неверный формат"
   end
 
+  test "authentication forms reload the page to refresh the WebSocket session" do
+    get login_path
+    assert_select "form.auth-form[data-turbo='false']"
+
+    get registration_path
+    assert_select "form.auth-form[data-turbo='false']"
+  end
+
   test "login persists through refresh and logout ends the session" do
     user = User.create!(name: "Мария", email: "maria@example.com", password: "secure-pass-123")
 
@@ -115,6 +123,7 @@ class AccountSessionsTest < ActionDispatch::IntegrationTest
     get root_path
     assert_response :success
     assert_select ".lobby-grid"
+    assert_select "#online-user-count", /Онлайн\s+0/
     assert_select "turbo-cable-stream-source[channel='Turbo::StreamsChannel']"
     assert_select "turbo-frame#leaderboard .leaderboard-entry", text: /Лидер/
     assert Rails.application.routes.routes.any? { |route| route.path.spec.to_s == "/cable" }
@@ -132,5 +141,8 @@ class AccountSessionsTest < ActionDispatch::IntegrationTest
     get profile_path
     assert_response :success
     assert_select ".profile-overview"
+
+    get rails_health_check_path
+    assert_response :success
   end
 end

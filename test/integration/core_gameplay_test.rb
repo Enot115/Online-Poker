@@ -164,6 +164,43 @@ class CoreGameplayTest < ActionDispatch::IntegrationTest
     assert_equal 0, @user.reload.chip_balance
   end
 
+  test "a player with exactly enough chips to raise sees the raise control" do
+    opponent = User.create!(name: "Соперник", email: "exact-raise@example.com", password: "secure-pass-123")
+    @user.credit_chips!(40)
+    opponent.credit_chips!(40)
+    table = PokerTable.create!(name: "Точный рейз", small_blind: 10, big_blind: 20, buy_in: 40)
+    table.join!(@user)
+    table.join!(opponent)
+    hand = table.start_hand_if_ready!
+    sign_in(@user)
+
+    get table_path(table)
+
+    assert_response :success
+    assert_equal @user.id, hand.state["current_player_id"]
+    assert_select "form.raise-form input[name=raise_to][min='40'][max='40']"
+
+    post table_action_path(table), params: { move: "raise", raise_to: 40 }
+
+    assert_redirected_to table_path(table)
+    assert_equal 40, hand.reload.state["current_bet"]
+    assert_equal 0, hand.state["players"].find { |player| player["user_id"] == @user.id }["stack"]
+  end
+
+  test "starting a hand without two funded players reports that it could not start" do
+    @user.credit_chips!(100)
+    table = PokerTable.create!(name: "Ожидающий стол", small_blind: 10, big_blind: 20, buy_in: 100)
+    table.join!(@user)
+    sign_in(@user)
+
+    post next_hand_path(table)
+
+    assert_redirected_to table_path(table)
+    follow_redirect!
+    assert_select ".flash-alert", "Для новой раздачи нужны два игрока со стеком."
+    assert_empty table.poker_hands
+  end
+
   test "a full table rejects another player without charging them" do
     table = PokerTable.create!(name: "Закрытый стол", small_blind: 10, big_blind: 20, buy_in: 200, max_players: 1)
     other_user = User.create!(name: "Другой", email: "other@example.com", password: "secure-pass-123")

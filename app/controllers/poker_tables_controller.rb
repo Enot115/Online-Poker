@@ -29,10 +29,11 @@ class PokerTablesController < ApplicationController
     @table = PokerTable.find(params[:id])
     raise ActiveRecord::RecordNotFound if @table.poker_hands.active.exists?
 
-    @table.start_hand_if_ready!
-    redirect_to table_path(@table), notice: "Новая раздача началась."
-  rescue PokerHand::NotEnoughPlayers
-    redirect_to table_path(@table), alert: "Для новой раздачи нужны два игрока со стеком."
+    if @table.start_hand_if_ready!
+      redirect_to table_path(@table), notice: "Новая раздача началась."
+    else
+      redirect_to table_path(@table), alert: "Для новой раздачи нужны два игрока со стеком."
+    end
   end
 
   def leave

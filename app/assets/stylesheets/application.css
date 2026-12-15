@@ -222,6 +222,9 @@ h1 span { color: var(--green); }
 .nav-item.is-active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 999px; background: linear-gradient(90deg, var(--green), #d6ed7f); content: ""; }
 .header-account { display: flex; align-items: center; gap: 19px; margin-left: auto; }
 .header-account form { margin: 0; }
+.online-presence-count { display: inline-flex; align-items: center; gap: 6px; color: #c8d1c4; font-size: 11px; white-space: nowrap; }
+.online-presence-count strong { color: #f3eddb; font-variant-numeric: tabular-nums; }
+.online-presence-dot { width: 7px; height: 7px; border-radius: 50%; background: #54bd79; box-shadow: 0 0 8px rgba(84, 189, 121, 0.55); }
 .header-balance {
   display: flex;
   align-items: center;
@@ -752,6 +755,8 @@ h1 span { color: var(--green); }
   .header-inner { padding: 0 13px; }
   .header-inner .brand { font-size: 16px; }
   .header-account { gap: 7px; }
+  .online-presence-count { gap: 4px; font-size: 9px; }
+  .online-presence-label { display: none; }
   .header-account .button-small { padding: 0 8px; font-size: 10px; }
   .lobby-heading { gap: 8px; }
   .lobby-heading .eyebrow { max-width: 220px; font-size: 8px; }

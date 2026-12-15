@@ -10,4 +10,5 @@ Rails.application.configure do
   config.active_support.report_deprecations = false
   config.action_controller.perform_caching = true
   config.require_master_key = true
+  config.active_storage.service = :local
 end

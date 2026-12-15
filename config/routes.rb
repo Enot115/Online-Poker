@@ -1,5 +1,6 @@
 Rails.application.routes.draw do
   root "home#show"
+  get "/up", to: "rails/health#show", as: :rails_health_check
   mount ActionCable.server => "/cable"
 
   get "/registration", to: "users#new", as: :registration

@@ -10,6 +10,7 @@
     <%= yield :head %>
   </head>
   <body class="club-shell <%= "lobby-shell" if controller_name == "home" %>">
+    <%= turbo_stream_from "online_presence" %>
     <header class="app-header">
       <div class="header-inner">
         <%= link_to root_path, class: "brand" do %>
@@ -22,13 +23,14 @@
           <%= link_to "Профиль", profile_path, class: (current_page?(profile_path) ? "nav-item is-active" : "nav-item") %>
         </nav>
         <div class="header-account">
+          <%= render "online_presence/count", count: OnlinePresence.online_count %>
           <div class="header-balance">
             <span class="balance-chip" aria-hidden="true">◈</span>
             <span><strong><%= logged_in? ? current_user.chip_balance : "—" %></strong><small>фишек</small></span>
           </div>
           <% if logged_in? %>
             <%= link_to current_user.name, profile_path, class: "account-name" %>
-            <%= button_to "Выйти", logout_path, method: :delete, class: "button button-quiet button-small" %>
+            <%= button_to "Выйти", logout_path, method: :delete, class: "button button-quiet button-small", form: { data: { turbo: false } } %>
           <% else %>
             <%= link_to "Войти", login_path, class: "nav-link" %>
             <%= link_to "Регистрация", registration_path, class: "button button-small" %>

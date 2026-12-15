@@ -66,7 +66,7 @@
             <% else %>
               <%= button_to "Уравнять #{call_amount} ◈", table_action_path(table), params: { move: "call" }, class: "button button-action-check" %>
             <% end %>
-            <% if current_hand_player["stack"] > call_amount + state.fetch("minimum_raise", table.big_blind) %>
+            <% if current_hand_player["stack"] >= call_amount + state.fetch("minimum_raise", table.big_blind) %>
               <%= form_with url: table_action_path(table), method: :post, class: "raise-form" do %>
                 <%= hidden_field_tag :move, "raise" %>
                 <%= number_field_tag :raise_to, state.fetch("current_bet", 0) + state.fetch("minimum_raise", table.big_blind), min: state.fetch("current_bet", 0) + state.fetch("minimum_raise", table.big_blind), max: current_hand_player["street_bet"] + current_hand_player["stack"], aria: { label: "Сумма рейза" } %>

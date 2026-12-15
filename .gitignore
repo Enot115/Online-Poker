@@ -1,6 +1,7 @@
 /.bundle
 /log/*
 /storage/*
+/public/assets
 /tmp/*
 /config/master.key
 /config/credentials/*.key
