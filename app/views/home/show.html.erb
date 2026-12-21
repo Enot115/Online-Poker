@@ -27,11 +27,16 @@
       <% preview_suits = %w[♠ ♦ ♥] %>
       <% @tables.each_with_index do |table, index| %>
         <% seated_count = @seat_counts.fetch(table.id, 0) %>
-        <% already_seated = @current_table_ids.include?(table.id) %>
+        <% seat = @my_seats[table.id] %>
         <article class="lobby-table <%= "lobby-table-featured" if index.zero? %>">
           <div class="table-preview table-preview-<%= preview_themes[index % preview_themes.length] %>"><span class="preview-suit"><%= preview_suits[index % preview_suits.length] %></span><span class="preview-name"><%= table.name.upcase %></span></div>
           <div class="lobby-table-info"><div class="table-title-row"><h3><%= table.name %></h3><span class="tag <%= seated_count >= table.max_players ? "tag-waiting" : "tag-open" %>"><%= seated_count >= table.max_players ? "Мест нет" : "Открыт" %></span></div><p>Холдем без лимита</p><div class="table-meta"><span><i class="seat-dots"><%= "●" * seated_count %><%= "○" * (table.max_players - seated_count) %></i><%= seated_count %> / <%= table.max_players %> мест</span><span>Блайнды <b><%= table.small_blind %> / <%= table.big_blind %></b></span></div></div>
-          <div class="lobby-table-action"><div class="buy-in"><small>Вход</small><strong><%= table.buy_in %> <i>◈</i></strong></div><%= link_to(already_seated ? "Вернуться" : "К столу", table_path(table), class: "button button-small #{index.zero? ? "" : "button-outline"}") %></div>
+          <div class="lobby-table-action"><div class="buy-in"><small>Вход</small><strong><%= table.buy_in %> <i>◈</i></strong></div><%= link_to(seat ? "Вернуться" : (@my_seats.any? ? "Смотреть" : "К столу"), table_path(table), class: "button button-small #{index.zero? ? "" : "button-outline"}") %></div>
+          <% if seat %>
+            <%= button_to "Покинуть стол", leave_table_path(table), method: :delete, params: { lobby: 1, seat_id: seat.id },
+                  class: "button button-small button-quiet", form: { style: "grid-column: 1 / -1; justify-self: end;",
+                  data: { turbo_confirm: "Покинуть «#{table.name}»? Остаток стека вернётся на баланс. При активной раздаче карты будут сброшены, кроме ALL-IN." } } %>
+          <% end %>
         </article>
       <% end %>
       <% if @tables.empty? %>
