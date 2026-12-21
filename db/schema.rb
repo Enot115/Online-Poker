@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_020000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
   create_table "challenge_completions", force: :cascade do |t|
     t.integer "daily_challenge_id", null: false
     t.integer "user_id", null: false
@@ -69,6 +69,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_020000) do
     t.integer "poker_table_id", null: false
     t.integer "user_id", null: false
     t.integer "stack", null: false
+    t.integer "pending_rebuy", default: 0, null: false
+    t.integer "rebuy_version", default: 0, null: false
+    t.check_constraint "pending_rebuy >= 0 AND (left_at IS NULL OR pending_rebuy = 0)", name: "valid_pending_rebuy"
     t.datetime "left_at"
     t.datetime "seen_at", null: false, default: -> { "CURRENT_TIMESTAMP" }
     t.index ["user_id"], unique: true, where: "left_at IS NULL", name: "one_active_seat_per_user"
