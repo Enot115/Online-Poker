@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_27_000000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_000000) do
   create_table "challenge_completions", force: :cascade do |t|
     t.integer "daily_challenge_id", null: false
     t.integer "user_id", null: false
@@ -32,7 +32,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_27_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "hour"
-    t.index ["active_on", "hour"], name: "index_daily_challenges_on_active_on_and_hour", unique: true
+    t.integer "tier", default: 0, null: false
+    t.index ["active_on", "hour", "tier"], unique: true
     t.check_constraint "hour IS NULL OR (hour >= 0 AND hour < 24)", name: "daily_challenges_hour_valid"
     t.check_constraint "reward_chips > 0", name: "daily_challenges_reward_positive"
   end
@@ -48,6 +49,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_27_000000) do
   end
 
   create_table "poker_tables", force: :cascade do |t|
+    t.integer "owner_id"
+    t.index ["owner_id"]
     t.string "name", null: false
     t.integer "small_blind", null: false
     t.integer "big_blind", null: false
@@ -86,6 +89,26 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_27_000000) do
     t.check_constraint "chip_balance >= 0", name: "users_chip_balance_nonnegative"
   end
 
+  add_foreign_key "poker_tables", "users", column: "owner_id"
+  create_table :friendships do |t|
+      t.references :sender, null: false, foreign_key: { to_table: :users }
+      t.references :recipient, null: false, foreign_key: { to_table: :users }
+      t.boolean :accepted, null: false, default: false
+      t.string :pair, null: false, index: { unique: true }
+      t.timestamps
+    end
+  create_table :table_invites do |t|
+      t.references :poker_table, null: false, foreign_key: true
+      t.references :user, null: false, foreign_key: true
+      t.index [:user_id, :poker_table_id], unique: true
+      t.timestamps
+    end
+  create_table :table_events do |t|
+      t.references :poker_table, null: false, foreign_key: true
+      t.string :kind, null: false
+      t.text :body, null: false
+      t.timestamps
+    end
   add_foreign_key "challenge_completions", "daily_challenges"
   add_foreign_key "challenge_completions", "users"
   add_foreign_key "poker_hands", "poker_tables"
