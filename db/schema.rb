@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_000000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_020000) do
   create_table "challenge_completions", force: :cascade do |t|
     t.integer "daily_challenge_id", null: false
     t.integer "user_id", null: false
@@ -70,6 +70,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_000000) do
     t.integer "user_id", null: false
     t.integer "stack", null: false
     t.datetime "left_at"
+    t.datetime "seen_at", null: false, default: -> { "CURRENT_TIMESTAMP" }
+    t.index ["user_id"], unique: true, where: "left_at IS NULL", name: "one_active_seat_per_user"
+    t.index ["seen_at"], where: "left_at IS NULL", name: "active_seat_expiry"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["poker_table_id", "user_id"], name: "index_active_table_seats_on_table_and_user", unique: true, where: "left_at IS NULL"
