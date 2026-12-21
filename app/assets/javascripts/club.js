@@ -11,7 +11,7 @@
   }
   function play(kind, delay = 0) {
     if (!enabled() || audio?.state !== 'running') return
-    const hz = {join:660,leave:260,deal:550,fold:185,check:380,call:500,raise:730,all_in:880,win:1050}[kind] || 420
+    const hz = {rebuy:795,join:660,leave:260,deal:550,fold:185,check:380,call:500,raise:730,all_in:880,win:1050}[kind] || 420
     const osc = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime + delay
     osc.type = 'triangle'
     osc.frequency.value = hz
@@ -121,7 +121,16 @@
         const actions=doc.getElementById('actions-log')
         if (actions.innerHTML!==get('actions-log').innerHTML || seatChanged) {
           get('actions-log').replaceWith(actions)
+          const panel = get('rebuy-box'), replacement = next.querySelector('#rebuy-box')
+          const keepDraft = !seatChanged && panel?.open && replacement && panel.dataset.version === replacement.dataset.version
+          const focused = keepDraft && document.activeElement === panel.querySelector('#amount')
+          if (keepDraft) {
+            replacement.open = true
+            const amount = replacement.querySelector('#amount')
+            if (amount) amount.value = panel.querySelector('#amount')?.value ?? amount.value
+          }
           old.replaceWith(next)
+          if (focused) replacement.querySelector('#amount')?.focus({preventScroll:true})
           document.querySelector('.header-balance').replaceWith(doc.querySelector('.header-balance'))
           announce()
         } else old.dataset.version=next.dataset.version
