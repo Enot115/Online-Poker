@@ -15,7 +15,7 @@
     <% end %>
   <% else %><%= link_to "Добавить друзей для приглашения", club_path, class: "button" %><% end %>
 <% end %>
-<div class="room-grid" data-room="<%= @table.id %>">
+<div class="room-grid" data-room="<%= @table.id %>" data-heartbeat="<%= seat_heartbeat_path(@table) %>" data-leave="<%= leave_table_path(@table) %>">
   <aside class="room-log">
     <section class="rail-panel"><h2>Действия</h2>
       <div id="actions-log" class="log-list">
@@ -36,7 +36,7 @@
       <% end %>
     </section>
   </aside>
-  <div id="room-state" data-version="<%= @events.last&.id || 0 %>" data-seat="<%= @current_seat&.id %>">
+  <div id="room-state" data-version="<%= @events.last&.id || 0 %>" data-seat="<%= @current_seat&.id %>" data-occupied="<%= @occupied&.id %>">
     <div class="table-page-stats"><span>Блайнды<strong><%= @table.small_blind %> / <%= @table.big_blind %></strong></span><span>Игроки<strong><%= @seats.size %> из <%= @table.max_players %></strong></span><span><%= @current_seat ? "Ваш стек" : "Бай-ин" %><strong><%= @current_seat ? @current_seat.stack : @table.buy_in %> ◈</strong></span></div>
     <%= render "game_view", table: @table, seats: @seats, hand: @hand, current_user: current_user %>
   </div>

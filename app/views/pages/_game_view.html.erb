@@ -81,21 +81,24 @@
         <% else %>
           <p class="action-stub-note">Дождитесь хода игрока <%= current_player&.fetch("name") %>.</p>
         <% end %>
-        <%= button_to "Покинуть стол", leave_table_path(table), method: :delete, class: "button button-quiet", form: {data: {turbo_confirm: current_hand_player["all_in"] ? "Выйти? Выигрыш после вскрытия поступит на баланс." : "Выйти и сбросить карты? Внесённые ставки останутся в банке."}} %>
+        <%= button_to "Покинуть стол", leave_table_path(table), params: { seat_id: current_seat.id }, method: :delete, class: "button button-quiet", form: {data: {turbo_confirm: current_hand_player["all_in"] ? "Выйти? Выигрыш после вскрытия поступит на баланс." : "Выйти и сбросить карты? Внесённые ставки останутся в банке."}} %>
       <% elsif current_seat && hand&.finished_at %>
         <div class="hand-result"><strong><%= state.fetch("winner_hands", []).map { |winner| "#{winner['name']}: #{winner['hand']}" }.join(" · ") %></strong></div>
         <div class="game-actions">
           <% if seats.count { |seat| seat.stack.positive? } >= 2 %><%= button_to "Следующая раздача", next_hand_path(table), method: :post, class: "button" %><% end %>
-          <%= button_to "Покинуть стол", leave_table_path(table), method: :delete, class: "button button-quiet" %>
+          <%= button_to "Покинуть стол", leave_table_path(table), params: { seat_id: current_seat.id }, method: :delete, class: "button button-quiet" %>
         </div>
       <% elsif current_seat %>
         <div class="turn-banner"><span class="turn-indicator"></span><strong>Ожидание второго игрока</strong><span>Раздача начнётся автоматически, когда кто-то присоединится.</span></div>
-        <%= button_to "Покинуть стол и вернуть фишки", leave_table_path(table), method: :delete, class: "button button-quiet button-wide" %>
+        <%= button_to "Покинуть стол и вернуть фишки", leave_table_path(table), params: { seat_id: current_seat.id }, method: :delete, class: "button button-quiet button-wide" %>
       <% elsif logged_in? %>
         <div class="observer-prompt">
           <p>Бай-ин: <strong><%= table.buy_in %> фишек</strong>.</p>
           <div>
-            <% if !table.active? %><span>Стол закрыт</span>
+            <% if @occupied %>
+              <span>Вы уже играете за столом «<%= @occupied.poker_table.name %>». Для перехода сначала покиньте его.</span>
+              <%= link_to "К своему столу", table_path(@occupied.poker_table_id), class: "button button-small" %>
+            <% elsif !table.active? %><span>Стол закрыт</span>
             <% elsif table.poker_hands.active.exists? %><span>Идёт раздача. Вход будет доступен после её завершения.</span>
             <% elsif seats.size >= table.max_players %><span>Свободных мест нет</span>
             <% elsif current_user.chip_balance < table.buy_in %><%= link_to "Заработать фишки", earn_chips_path, class: "button button-small" %>
