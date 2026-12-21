@@ -85,11 +85,21 @@
       <% elsif current_seat && hand&.finished_at %>
         <div class="hand-result"><strong><%= state.fetch("winner_hands", []).map { |winner| "#{winner['name']}: #{winner['hand']}" }.join(" · ") %></strong></div>
         <div class="game-actions">
-          <% if seats.count { |seat| seat.stack.positive? } >= 2 %><%= button_to "Следующая раздача", next_hand_path(table), method: :post, class: "button" %><% end %>
+          <% if seats.count { |seat| seat.stack.positive? } >= 2 %>
+            <% delay = [(hand.finished_at + PokerHand::INTERMISSION - Time.current) * 1000, 0].max.ceil %>
+            <strong id="next-deal" role="status" style="align-self:center;color:#28583b" data-delay="<%= delay %>" data-hand="<%= hand.id %>" data-url="<%= next_hand_path(table) %>">Следующая раздача через <%= (delay / 1000.0).ceil %> с</strong>
+            <noscript><%= button_to "Следующая раздача", next_hand_path(table), method: :post, class: "button" %></noscript>
+          <% else %>
+            <span>Ждём двух игроков с фишками. Можно докупить фишки над столом.</span>
+          <% end %>
           <%= button_to "Покинуть стол", leave_table_path(table), params: { seat_id: current_seat.id }, method: :delete, class: "button button-quiet" %>
         </div>
       <% elsif current_seat %>
-        <div class="turn-banner"><span class="turn-indicator"></span><strong>Ожидание второго игрока</strong><span>Раздача начнётся автоматически, когда кто-то присоединится.</span></div>
+        <% if hand && !hand.finished_at %>
+          <div class="turn-banner"><strong>Вы пропускаете эту раздачу.</strong><span>С фишками вы войдёте в следующую автоматически.</span></div>
+        <% else %>
+          <div class="turn-banner"><span class="turn-indicator"></span><strong>Ожидание второго игрока</strong><span>Раздача начнётся автоматически, когда у двух игроков будут фишки.</span></div>
+        <% end %>
         <%= button_to "Покинуть стол и вернуть фишки", leave_table_path(table), params: { seat_id: current_seat.id }, method: :delete, class: "button button-quiet button-wide" %>
       <% elsif logged_in? %>
         <div class="observer-prompt">
