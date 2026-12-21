@@ -26,7 +26,13 @@ class DailyChallenge < ApplicationRecord
     date = slot.to_date
     hour = slot.hour
     challenge = find_by(active_on: date, tier: 0, hour:)
-    return challenge if challenge
+    if challenge
+      # Keep the existing question and completion IDs across a mid-hour deployment.
+      if challenge.reward_chips == 100 && challenge.prompt.start_with?("\\int")
+        challenge.update!(reward_chips: 1000)
+      end
+      return challenge
+    end
 
     attributes = attributes_for_slot(slot)
     create_or_find_by!(active_on: date, tier: 0, hour:) do |record|
