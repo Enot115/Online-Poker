@@ -1131,3 +1131,12 @@ h1 span { color: var(--green); }
   .room-grid .table-page-stats {grid-row:1}
   .log-list {height:150px}
 }
+.room-grid .room-log {grid-template-columns:minmax(0,1fr)}
+.room-log .rail-panel,.club-grid .rail-panel,.log-list {min-width:0;max-width:100%}
+#room-chat[hidden] {display:none}
+#room-chat input[type=text] {width:0;flex:1 1 0%}
+.room-grid .game-rail .player-line>span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media (max-width:820px) {
+  .room-grid .game-rail {display:contents}
+  .room-grid .room-log {grid-template-columns:minmax(0,1fr)}
+}
