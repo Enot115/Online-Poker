@@ -38,6 +38,26 @@
   </aside>
   <div id="room-state" data-version="<%= @events.last&.id || 0 %>" data-seat="<%= @current_seat&.id %>" data-occupied="<%= @occupied&.id %>">
     <div class="table-page-stats"><span>Блайнды<strong><%= @table.small_blind %> / <%= @table.big_blind %></strong></span><span>Игроки<strong><%= @seats.size %> из <%= @table.max_players %></strong></span><span><%= @current_seat ? "Ваш стек" : "Бай-ин" %><strong><%= @current_seat ? @current_seat.stack : @table.buy_in %> ◈</strong></span></div>
+    <% if @current_seat %>
+      <details class="rebuy-box" id="rebuy-box" data-version="<%= @current_seat.rebuy_version %>">
+        <summary>＋ Докупить фишки <span>На балансе <%= current_user.chip_balance %> ◈</span></summary>
+        <% if current_user.chip_balance.positive? %>
+          <%= form_with url: rebuy_table_path(@table), method: :post, id: "rebuy-form" do |f| %>
+            <%= f.hidden_field :seat_id, value: @current_seat.id %>
+            <%= f.hidden_field :rebuy_version, value: @current_seat.rebuy_version %>
+            <%= f.label :amount, "Сумма" %>
+            <%= f.number_field :amount, value: [@table.buy_in, current_user.chip_balance].min, min: 1, max: current_user.chip_balance, step: 1, required: true, inputmode: "numeric" %>
+            <%= f.submit "Докупить", class: "button button-small", data: {turbo_submits_with: "Переводим…"} %>
+          <% end %>
+          <p>Фишки списываются с игрового баланса. Во время игры докупка вступает в силу после раздачи.</p>
+        <% else %>
+          <p>Баланс пуст. <%= link_to "Заработать фишки за задачи", earn_chips_path %></p>
+        <% end %>
+      </details>
+      <% if @current_seat.pending_rebuy.positive? %>
+        <p class="rebuy-wait">После раздачи в стек добавится +<%= @current_seat.pending_rebuy %> ◈. При выходе эта сумма вернётся на баланс.</p>
+      <% end %>
+    <% end %>
     <%= render "game_view", table: @table, seats: @seats, hand: @hand, current_user: current_user %>
   </div>
 </div>

@@ -30,7 +30,7 @@
               <% position = other_positions[other_seat_index % other_positions.length] %>
               <% other_seat_index += 1 %>
             <% end %>
-            <% stack = player ? player["stack"] : seat.stack %>
+            <% stack = seat.stack %>
             <% show_cards = player && (seat.user_id == current_user&.id || (state["showdown"] && !player["folded"])) %>
             <div class="table-seat <%= "acting" if player && player == current_player %> <%= position %> <%= "is-folded" if player&.dig("folded") %>">
               <div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div>
@@ -114,7 +114,7 @@
       <section class="rail-panel players-panel">
         <div class="panel-heading"><h2>За столом</h2><span><%= seats.size %> / <%= table.max_players %></span></div>
         <% if seats.any? %>
-          <% seats.each do |seat| %><div class="player-line <%= "player-line-you" if seat.user_id == current_user&.id %>"><div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div><span><%= seat.user.name %><small><%= seat.user_id == current_user&.id ? "Ваше место" : (players.find { |player| player["seat_id"] == seat.id }&.dig("folded") ? "Пас" : "В игре") %></small></span><b><%= players.find { |player| player["seat_id"] == seat.id }&.dig("stack") || seat.stack %></b></div><% end %>
+          <% seats.each do |seat| %><div class="player-line <%= "player-line-you" if seat.user_id == current_user&.id %>"><div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div><span><%= seat.user.name %><small><%= seat.user_id == current_user&.id ? "Ваше место" : (players.find { |player| player["seat_id"] == seat.id }&.dig("folded") ? "Пас" : "В игре") %></small></span><b><%= seat.stack %></b></div><% end %>
         <% else %><p class="empty-players">Пока никто не занял место.</p><% end %>
       </section>
       <% best = HandLabel.index(current_hand_player["hole_cards"] + state["board"]) if current_hand_player && !current_hand_player["folded"] %>
