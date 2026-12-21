@@ -2,9 +2,9 @@ class DailyChallengeCompletionsController < ApplicationController
   before_action :require_login
 
   def create
-    challenge = DailyChallenge.current_hour
+    challenge = DailyChallenge.tasks.find { |task| task.id.to_s == params[:challenge_id].to_s }
 
-    if params[:challenge_id].to_s != challenge.id.to_s
+    if challenge.nil?
       redirect_to earn_chips_path, alert: "Час сменился. Загрузите новую задачу."
     elsif challenge.solve!(user: current_user, answer: params[:answer])
       redirect_to earn_chips_path, notice: "Верно! На баланс начислено #{challenge.reward_chips} фишек."

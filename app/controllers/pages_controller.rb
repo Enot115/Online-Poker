@@ -1,14 +1,15 @@
 class PagesController < ApplicationController
   def table
-    @table = PokerTable.find(params[:id])
+    @table = PokerTable.visible_to(current_user).find(params[:id])
+    @events = @table.table_events.order(id: :desc).limit(80).to_a.reverse
+    @friends = Friendship.friends(current_user) if current_user && @table.owner_id == current_user.id
     @seats = @table.table_seats.active.includes(:user).order(:created_at)
     @current_seat = @seats.find { |seat| seat.user_id == current_user&.id }
     @hand = @table.poker_hands.active.first || @table.poker_hands.order(id: :desc).first
   end
 
   def earn
-    @challenge = DailyChallenge.current_hour
-    @challenge_completed = @challenge&.challenge_completions&.exists?(user: current_user) || false
+    @tasks = DailyChallenge.tasks
 
     week_start = Date.current.beginning_of_week
     week_dates = 7.times.map { |offset| week_start + offset.days }

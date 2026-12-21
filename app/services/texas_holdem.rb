@@ -85,18 +85,26 @@ class TexasHoldem
       commit(state, player, amount)
       state["last_action"] = "#{player['name']} уравнял #{amount}"
       state["pending_player_ids"].shift
-    when "raise"
-      target_bet = Integer(raise_to.to_s, 10)
+    when "all_in", "raise"
+      target_bet = action.to_s == "all_in" ? player["street_bet"] + player["stack"] : Integer(raise_to.to_s, 10)
+      if action.to_s == "all_in" && target_bet <= state["current_bet"]
+        commit(state, player, player["stack"])
+        state["pending_player_ids"].shift
+        state["last_action"] = "#{player['name']} · ALL-IN #{target_bet}"
+        return continue_hand(state)
+      end
+      raise InvalidAction, "Повышение недоступно" unless self.class.can_raise?(state, player)
       raise_amount = target_bet - player["street_bet"]
       raise_size = target_bet - state["current_bet"]
       raise InvalidAction, "Raise must exceed the current bet" unless raise_size.positive?
-      raise InvalidAction, "Raise is below the minimum" if raise_size < state["minimum_raise"]
+      raise InvalidAction, "Raise is below the minimum" if raise_size < state["minimum_raise"] && raise_amount != player["stack"]
       raise InvalidAction, "Raise exceeds your stack" if raise_amount > player["stack"]
 
       commit(state, player, raise_amount)
-      state["minimum_raise"] = raise_size
+      state["minimum_raise"] = [state["minimum_raise"], raise_size].max
       state["current_bet"] = player["street_bet"]
       state["last_action"] = "#{player['name']} повысил до #{state['current_bet']}"
+      state["last_action"] = "#{player['name']} · ALL-IN #{target_bet}" if player["all_in"]
       state["pending_player_ids"] = order_after(state["players"], user_id)
         .reject { |entry| entry["folded"] || entry["all_in"] }
         .map { |entry| entry["user_id"] }
@@ -104,9 +112,25 @@ class TexasHoldem
       raise InvalidAction, "Unknown action"
     end
 
+    player["acted_at"] = state["current_bet"]
     continue_hand(state)
   rescue ArgumentError, TypeError
     raise InvalidAction, "Raise amount must be a whole number"
+  end
+
+  def self.can_raise?(state, player)
+    opponent = state["players"].any? { |p| p != player && !p["folded"] && !p["all_in"] }
+    opponent && (!player["acted_at"] || state["current_bet"] - player["acted_at"] >= state["minimum_raise"])
+  end
+
+  def depart(state, seat_id)
+    state = state.deep_dup
+    player = state["players"].find { |p| p["seat_id"] == seat_id }
+    player["departed"] = true
+    player["folded"] = true unless player["all_in"]
+    state["pending_player_ids"].delete(player["user_id"])
+    state["last_action"] = "#{player['name']} покинул стол"
+    continue_hand(state)
   end
 
   private
@@ -143,6 +167,11 @@ class TexasHoldem
 
   def continue_hand(state)
     active_players = state["players"].reject { |player| player["folded"] }
+    state["action_text"] = state["last_action"]
+    funded = active_players.reject { |p| p["all_in"] }
+    if funded.size <= 1 && funded.none? { |p| call_amount(state, p).positive? }
+      state["pending_player_ids"].clear
+    end
     if active_players.size == 1
       award_uncontested_pot(state, active_players.first)
     elsif state["pending_player_ids"].empty?
@@ -175,7 +204,7 @@ class TexasHoldem
       return
     end
 
-    state["players"].each { |player| player["street_bet"] = 0 }
+    state["players"].each { |player| player["street_bet"] = 0; player.delete("acted_at") }
     state["current_bet"] = 0
     state["minimum_raise"] = state["big_blind"]
     state["pending_player_ids"] = order_after(state["players"], state["dealer_user_id"])
@@ -211,6 +240,12 @@ class TexasHoldem
       pot_amount = (level - previous_level) * players.count { |player| player["total_bet"] >= level }
       eligible = active_players.select { |player| player["total_bet"] >= level }
       eligible = active_players if eligible.empty?
+      contributors = players.select { |p| p["total_bet"] >= level }
+      if contributors.one? && !contributors.first["folded"]
+        contributors.first["stack"] += pot_amount
+        previous_level = level
+        next
+      end
       pot_winners = winners_for(eligible, best_hands)
       distribute(pot_winners, pot_amount)
       winners |= pot_winners

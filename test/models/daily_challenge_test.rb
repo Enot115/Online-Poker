@@ -72,11 +72,11 @@ class DailyChallengeTest < ActiveSupport::TestCase
 
         assert_equal expected_titles[slot.hour % 4], challenge.title
         assert_match(/\\int/, challenge.prompt)
-        assert_equal 100, challenge.reward_chips
+        assert_equal 1000, challenge.reward_chips
         assert challenge.solve!(user: @user, answer: challenge.answer)
       end
     end
 
-    assert_equal 400, @user.reload.chip_balance
+    assert_equal 4000, @user.reload.chip_balance
   end
 end

@@ -7,6 +7,8 @@
     <%= csp_meta_tag %>
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= turbo_include_tags %>
+    <%= javascript_include_tag "club", defer: true, "data-turbo-track": "reload" %>
+    <meta name="turbo-cache-control" content="no-cache">
     <%= yield :head %>
   </head>
   <body class="club-shell <%= "lobby-shell" if controller_name == "home" %>">
@@ -20,6 +22,10 @@
         <nav class="primary-nav" aria-label="Основная навигация">
           <%= link_to "Лобби", root_path, class: (current_page?(root_path) ? "nav-item is-active" : "nav-item") %>
           <%= link_to "Заработать фишки", earn_chips_path, class: (current_page?(earn_chips_path) ? "nav-item is-active" : "nav-item") %>
+          <% if logged_in? %>
+            <%= turbo_stream_from current_user, :club %>
+            <%= link_to club_path, class: "nav-item" do %>Друзья <span id="club-news"></span><% end %>
+          <% end %>
           <%= link_to "Профиль", profile_path, class: (current_page?(profile_path) ? "nav-item is-active" : "nav-item") %>
         </nav>
         <div class="header-account">

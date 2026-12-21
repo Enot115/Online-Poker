@@ -1,4 +1,11 @@
 Rails.application.routes.draw do
+  get "/friends", to: "club#index", as: :club
+  post "/friends/:id/request", to: "club#request_friend", as: :friend_request
+  post "/requests/:id/answer", to: "club#answer", as: :friend_answer
+  post "/rooms", to: "club#create_table", as: :create_room
+  post "/rooms/:id/close", to: "club#close", as: :close_room
+  post "/rooms/:id/invite", to: "club#invite", as: :invite
+  post "/tables/:id/chat", to: "poker_tables#chat", as: :chat
   root "home#show"
   get "/up", to: "rails/health#show", as: :rails_health_check
   mount ActionCable.server => "/cable"

@@ -7,6 +7,17 @@ class PokerTable < ApplicationRecord
   has_many :players, through: :table_seats, source: :user
   has_many :poker_hands, dependent: :destroy
 
+  belongs_to :owner, class_name: "User", optional: true
+  has_many :table_events
+  scope :visible_to, ->(user) {
+    public_tables = where(owner_id: nil)
+    user ? public_tables.or(where(owner: user)).or(where(id: TableInvite.where(user: user).select(:poker_table_id))) : public_tables
+  }
+
+  def record!(kind, text)
+    table_events.create!(kind:, body: text)
+  end
+
   scope :open, -> { where(active: true) }
 
   validates :name, presence: true
@@ -24,7 +35,7 @@ class PokerTable < ApplicationRecord
 
       transaction do
         user.debit_chips!(buy_in)
-        table_seats.create!(user:, stack: buy_in)
+        table_seats.create!(user:, stack: buy_in).tap { record!("join", "#{user.name} занял место") }
       end
     end
   end

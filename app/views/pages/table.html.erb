@@ -1,9 +1,43 @@
 <% content_for :title, @table.name %>
 
 <div class="screen-topline"><%= link_to "← Лобби", root_path, class: "back-link" %><span class="prototype-label"><span></span> TEXAS HOLD’EM</span></div>
-<section class="table-page-heading">
-  <div><p class="eyebrow">БЕЗ ЛИМИТА</p><h1><%= @table.name %> <span class="table-id">№ <%= @table.id %></span></h1></div>
-  <div class="table-page-stats"><span>Блайнды<strong><%= @table.small_blind %> / <%= @table.big_blind %></strong></span><span>Игроки<strong><%= @seats.size %> из <%= @table.max_players %></strong></span><span><%= @current_seat ? "Ваш стек" : "Бай-ин" %><strong><%= @current_seat ? @current_seat.stack : @table.buy_in %> ◈</strong></span></div>
-</section>
-<%= turbo_stream_from "poker_table_#{@table.id}_user_#{current_user.id}" if @current_seat %>
-<%= render "game_view", table: @table, seats: @seats, hand: @hand, current_user: current_user %>
+<%= turbo_stream_from @table, :changes %>
+<span hidden id="table-pulse"></span>
+<div class="room-top">
+  <h1><%= @table.name %> <small>№<%= @table.id %></small></h1>
+  <button type="button" class="button button-quiet" id="sound-toggle">Звук</button>
+</div>
+<% if @friends %>
+  <% if @friends.any? %>
+    <%= form_with url: invite_path(@table), class: "invite-line" do |f| %>
+      <%= f.select :friend_id, @friends.map { |u| ["#{u.name} · №#{u.id}", u.id] } %>
+      <%= f.submit "Пригласить друга", class: "button" %>
+    <% end %>
+  <% else %><%= link_to "Добавить друзей для приглашения", club_path, class: "button" %><% end %>
+<% end %>
+<div class="room-grid" data-room="<%= @table.id %>">
+  <aside class="room-log">
+    <section class="rail-panel"><h2>Действия</h2>
+      <div id="actions-log" class="log-list">
+        <% @events.reject { |e| e.kind == "chat" }.last(30).reverse_each do |e| %>
+          <p data-kind="<%= e.kind %>" data-event="<%= e.id %>"><time><%= e.created_at.strftime("%H:%M") %></time> <%= e.body %></p>
+        <% end %>
+      </div>
+    </section>
+    <section class="rail-panel"><h2>Чат стола</h2>
+      <div id="chat-log" class="log-list" aria-live="polite">
+        <% if @current_seat %>
+          <% @events.select { |e| e.kind == "chat" }.last(40).each do |e| %><p><%= e.body %></p><% end %>
+        <% else %><p>Займите место для общения.</p><% end %>
+      </div>
+      <%= form_with url: chat_path(@table), id: "room-chat", hidden: !@current_seat, data: { turbo: false } do |f| %>
+        <%= f.text_field :body, maxlength: 280, required: true, autocomplete: "off", placeholder: "Сообщение…", aria: {label: "Сообщение"} %>
+        <%= f.submit "→", class: "button", aria: {label: "Отправить"} %>
+      <% end %>
+    </section>
+  </aside>
+  <div id="room-state" data-version="<%= @events.last&.id || 0 %>" data-seat="<%= @current_seat&.id %>">
+    <div class="table-page-stats"><span>Блайнды<strong><%= @table.small_blind %> / <%= @table.big_blind %></strong></span><span>Игроки<strong><%= @seats.size %> из <%= @table.max_players %></strong></span><span><%= @current_seat ? "Ваш стек" : "Бай-ин" %><strong><%= @current_seat ? @current_seat.stack : @table.buy_in %> ◈</strong></span></div>
+    <%= render "game_view", table: @table, seats: @seats, hand: @hand, current_user: current_user %>
+  </div>
+</div>

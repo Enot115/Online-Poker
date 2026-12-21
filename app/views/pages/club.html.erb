@@ -1,0 +1,43 @@
+<% content_for :title, "Друзья" %>
+<h1>Друзья и столы</h1>
+<div class="club-grid">
+<section class="rail-panel">
+  <h2>Поиск по имени</h2>
+  <%= form_with url: club_path, method: :get do |f| %>
+    <%= f.search_field :q, value: params[:q], placeholder: "Имя игрока", required: true, maxlength: 60 %>
+    <%= f.submit "Найти", class: "button" %>
+  <% end %>
+  <% if params[:q].present? && @matches.empty? %><p>Новых игроков с таким именем нет.</p><% end %>
+  <% @matches.each do |u| %>
+    <p><%= u.name %> · №<%= u.id %></p>
+    <%= button_to "Добавить в друзья", friend_request_path(u), class: "button" %>
+  <% end %>
+  <h2>Входящие заявки</h2>
+  <% if @requests.empty? %><p>Новых заявок нет</p><% end %>
+  <% @requests.each do |r| %>
+    <p><%= r.sender.name %> · №<%= r.sender_id %></p>
+    <%= button_to "Принять", friend_answer_path(r), params: { accept: "yes" }, class: "button" %>
+    <%= button_to "Отклонить", friend_answer_path(r), class: "button button-quiet" %>
+  <% end %>
+  <h2>Мои друзья · <%= @friends.size %></h2>
+  <% @friends.each do |u| %><p><%= u.name %> · №<%= u.id %></p><% end %>
+</section>
+<section class="rail-panel">
+  <h2>Приглашения</h2>
+  <% rooms = @invites.map(&:poker_table).select(&:active?) %>
+  <% if rooms.empty? %><p>Пока нет приглашений</p><% end %>
+  <% rooms.each do |room| %><p><%= room.owner.name %> · <%= link_to room.name, table_path(room), class: "button" %></p><% end %>
+  <h2>Создать закрытый стол</h2>
+  <p>Войти сможете только вы и приглашённые друзья. Вход стоит 10 больших блайндов.</p>
+  <%= form_with url: create_room_path do |f| %>
+    <%= f.text_field :name, placeholder: "Название стола", maxlength: 40, required: true %>
+    <%= f.select :places, (2..6).map { |n| ["Мест · #{n}", n] }, selected: 6 %>
+    <%= f.select :blind, [10,20,50,100].map { |n| ["#{n/2} / #{n} · вход #{n*10}", n] }, selected: 20 %>
+    <%= f.submit "Создать стол", class: "button" %>
+  <% end %>
+  <% @owned.each do |room| %>
+    <p><%= link_to room.name, table_path(room), class: "button" %></p>
+    <%= button_to "Закрыть пустой стол", close_room_path(room), class: "button button-quiet" %>
+  <% end %>
+</section>
+</div>

@@ -2,19 +2,19 @@
 <% players = state.fetch("players", []) %>
 <% current_player = players.find { |player| player["user_id"] == state["current_player_id"] } %>
 <% current_seat = seats.find { |seat| seat.user_id == current_user&.id } %>
-<% current_hand_player = players.find { |player| player["user_id"] == current_user&.id } %>
+<% current_hand_player = players.find { |player| player["seat_id"] == current_seat&.id } %>
 <% call_amount = current_hand_player ? [state.fetch("current_bet", 0) - current_hand_player.fetch("street_bet", 0), 0].max : 0 %>
 <% card_suits = { "C" => "♣", "D" => "♦", "H" => "♥", "S" => "♠" } %>
-<% other_positions = %w[seat-top seat-left seat-right seat-bottom-left seat-bottom-right] %>
+<% other_positions = %w[seat-top seat-left seat-right seat-bottom-left seat-bottom-right seat-observer] %>
 <% other_seat_index = 0 %>
 
-<%= turbo_frame_tag "game-view" do %>
+<div id="game-view">
   <div class="game-layout">
     <section class="game-column" aria-label="Игровой стол">
       <div class="poker-table-wrap">
         <div class="poker-table">
           <div class="table-center-mark">♠ <span>POKER ROOM</span></div>
-          <div class="pot-display"><span><%= state["finished"] ? "РАЗДАЧА ЗАВЕРШЕНА" : state["street"]&.upcase || "ОЖИДАНИЕ ИГРОКОВ" %></span><strong><%= state.fetch("pot", 0) %> <i>◈</i></strong></div>
+          <div class="pot-display"><span><%= state["finished"] ? "РАЗДАЧА ЗАВЕРШЕНА" : { "preflop" => "ПРЕФЛОП", "flop" => "ФЛОП", "turn" => "ТЁРН", "river" => "РИВЕР" }[state["street"]] || "ОЖИДАНИЕ ИГРОКОВ" %></span><strong><%= state.fetch("pot", 0) %> <i>◈</i></strong></div>
           <div class="community-cards" aria-label="Общие карты">
             <% state.fetch("board", []).each do |card| %>
               <% suit = card_suits.fetch(card[-1]) %>
@@ -32,10 +32,10 @@
             <% end %>
             <% stack = player ? player["stack"] : seat.stack %>
             <% show_cards = player && (seat.user_id == current_user&.id || (state["showdown"] && !player["folded"])) %>
-            <div class="table-seat <%= position %> <%= "is-folded" if player&.dig("folded") %>">
+            <div class="table-seat <%= "acting" if player && player == current_player %> <%= position %> <%= "is-folded" if player&.dig("folded") %>">
               <div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div>
               <span><%= seat.user.name %><%= " (вы)" if seat.user_id == current_user&.id %></span>
-              <b><%= stack %> <i>◈</i></b>
+              <b><%= stack %><%= " · ALL-IN" if player && player["all_in"] && !state["finished"] %> <i>◈</i></b>
               <% if player %>
                 <div class="hole-cards">
                   <% if show_cards %>
@@ -54,21 +54,25 @@
       </div>
 
       <% if hand&.state&.dig("last_action") %>
-        <div class="turn-banner"><span class="turn-indicator"></span><strong><%= current_player&.fetch("user_id") == current_user&.id ? "Ваш ход" : current_player ? "Ход: #{current_player['name']}" : "Итог раздачи" %></strong><span><%= state["last_action"] %></span><small><%= state["pot"] %> ◈ в банке</small></div>
+        <div class="turn-banner"><span class="turn-indicator"></span><strong><%= current_player && current_player["user_id"] == current_user&.id ? "Ваш ход" : current_player ? "Ход: #{current_player['name']}" : "Итог раздачи" %></strong><span><%= state["last_action"] %></span><small><%= state["pot"] %> ◈ в банке</small></div>
       <% end %>
 
       <% if current_seat && hand&.finished_at.nil? && current_hand_player %>
         <% if state["current_player_id"] == current_user.id %>
           <div class="game-actions">
-            <%= button_to "Сбросить", table_action_path(table), params: { move: "fold" }, class: "button button-action-fold" %>
+            <%= button_to "Сбросить", table_action_path(table), params: { revision: hand.updated_at.iso8601(6), move: "fold" }, class: "button button-action-fold" %>
             <% if call_amount.zero? %>
-              <%= button_to "Чек", table_action_path(table), params: { move: "check" }, class: "button button-action-check" %>
+              <%= button_to "Чек", table_action_path(table), params: { revision: hand.updated_at.iso8601(6), move: "check" }, class: "button button-action-check" %>
             <% else %>
-              <%= button_to "Уравнять #{call_amount} ◈", table_action_path(table), params: { move: "call" }, class: "button button-action-check" %>
+              <%= button_to "Уравнять #{[call_amount, current_hand_player["stack"]].min} ◈", table_action_path(table), params: { revision: hand.updated_at.iso8601(6), move: "call" }, class: "button button-action-check" %>
             <% end %>
-            <% if current_hand_player["stack"] >= call_amount + state.fetch("minimum_raise", table.big_blind) %>
+            <% raise_allowed = TexasHoldem.can_raise?(state, current_hand_player) %>
+            <% if raise_allowed || current_hand_player["stack"] <= call_amount %>
+              <%= button_to "ALL-IN · #{current_hand_player['stack']}", table_action_path(table), params: { move: "all_in", revision: hand.updated_at.iso8601(6) }, class: "button push-all" %>
+            <% end %>
+            <% if raise_allowed && current_hand_player["stack"] >= call_amount + state.fetch("minimum_raise", table.big_blind) %>
               <%= form_with url: table_action_path(table), method: :post, class: "raise-form" do %>
-                <%= hidden_field_tag :move, "raise" %>
+                <%= hidden_field_tag :move, "raise" %><%= hidden_field_tag :revision, hand.updated_at.iso8601(6) %>
                 <%= number_field_tag :raise_to, state.fetch("current_bet", 0) + state.fetch("minimum_raise", table.big_blind), min: state.fetch("current_bet", 0) + state.fetch("minimum_raise", table.big_blind), max: current_hand_player["street_bet"] + current_hand_player["stack"], aria: { label: "Сумма рейза" } %>
                 <%= submit_tag "Повысить", class: "button" %>
               <% end %>
@@ -77,6 +81,7 @@
         <% else %>
           <p class="action-stub-note">Дождитесь хода игрока <%= current_player&.fetch("name") %>.</p>
         <% end %>
+        <%= button_to "Покинуть стол", leave_table_path(table), method: :delete, class: "button button-quiet", form: {data: {turbo_confirm: current_hand_player["all_in"] ? "Выйти? Выигрыш после вскрытия поступит на баланс." : "Выйти и сбросить карты? Внесённые ставки останутся в банке."}} %>
       <% elsif current_seat && hand&.finished_at %>
         <div class="hand-result"><strong><%= state.fetch("winner_hands", []).map { |winner| "#{winner['name']}: #{winner['hand']}" }.join(" · ") %></strong></div>
         <div class="game-actions">
@@ -109,7 +114,13 @@
           <% seats.each do |seat| %><div class="player-line <%= "player-line-you" if seat.user_id == current_user&.id %>"><div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div><span><%= seat.user.name %><small><%= seat.user_id == current_user&.id ? "Ваше место" : (players.find { |player| player["seat_id"] == seat.id }&.dig("folded") ? "Пас" : "В игре") %></small></span><b><%= players.find { |player| player["seat_id"] == seat.id }&.dig("stack") || seat.stack %></b></div><% end %>
         <% else %><p class="empty-players">Пока никто не занял место.</p><% end %>
       </section>
+      <% best = HandLabel.index(current_hand_player["hole_cards"] + state["board"]) if current_hand_player && !current_hand_player["folded"] %>
+      <section class="rail-panel ranks"><h2>Комбинации</h2>
+        <% HandLabel::NAMES.each_with_index.to_a.reverse_each do |label, i| %>
+          <div class="<%= "best" if i == best %>"><%= label %><small><%= %w[A·K·9·5·2 A·A A·A·K·K 7·7·7 5·6·7·8·9 ♥♥♥♥♥ K·K·K·2·2 8·8·8·8 5–9♠ 10–A♠][i] %></small></div>
+        <% end %>
+      </section>
       <% if state["winner_hands"].present? %><section class="rail-panel"><div class="panel-heading"><h2>Результат</h2></div><% state["winner_hands"].each do |winner| %><p><strong><%= winner["name"] %></strong> · <%= winner["hand"] %></p><% end %></section><% end %>
     </aside>
   </div>
-<% end %>
+</div>

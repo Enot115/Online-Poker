@@ -3,19 +3,33 @@ class DailyChallenge < ApplicationRecord
   has_many :completing_users, through: :challenge_completions, source: :user
 
   validates :title, :prompt, :answer, presence: true
-  validates :active_on, presence: true, uniqueness: { scope: :hour }
+  validates :active_on, presence: true, uniqueness: { scope: [:hour, :tier] }
   validates :hour, presence: true, numericality: { only_integer: true, in: 0..23 }
   validates :reward_chips, numericality: { only_integer: true, greater_than: 0 }
 
-  def self.current_hour
+  def self.tasks
     slot = Time.current.beginning_of_hour
+    a = 12 + (slot.to_date.jd + slot.hour) % 39
+    b = 3 + slot.hour % 9
+    simple = [["Разминка", "#{a} + #{b} × 4", a + b * 4, 250],
+              ["Уравнение", "3x − #{b} = #{3*a - b}", a, 500]]
+    tasks = simple.each_with_index.map do |(title, prompt, answer, reward), i|
+      keys = { active_on: slot.to_date, hour: slot.hour, tier: i + 1 }
+      find_by(keys) || create_or_find_by!(keys) do |r|
+        r.assign_attributes(title:, prompt:, answer: answer.to_s, reward_chips: reward)
+      end
+    end
+    tasks << current_hour(slot)
+  end
+
+  def self.current_hour(slot = Time.current.beginning_of_hour)
     date = slot.to_date
     hour = slot.hour
-    challenge = find_by(active_on: date, hour:)
+    challenge = find_by(active_on: date, tier: 0, hour:)
     return challenge if challenge
 
     attributes = attributes_for_slot(slot)
-    create_or_find_by!(active_on: date, hour:) do |record|
+    create_or_find_by!(active_on: date, tier: 0, hour:) do |record|
       record.assign_attributes(attributes)
     end
   end
@@ -45,7 +59,7 @@ class DailyChallenge < ApplicationRecord
         title: "Интеграл с многочленом",
         prompt: "\\int_0^1\\left(#{leading * (exponent + 1)}x^{#{exponent}}+#{2 * linear}x\\right)\\,dx",
         answer: (leading + linear).to_s,
-        reward_chips: 100
+        reward_chips: 1000
       }
     when 1
       x_exponent = 1 + (variation % 4)
@@ -56,7 +70,7 @@ class DailyChallenge < ApplicationRecord
         title: "Двойной интеграл",
         prompt: "\\int_0^1\\int_0^1 #{coefficient}x^{#{x_exponent}}y^{#{y_exponent}}\\,dy\\,dx",
         answer: result.to_s,
-        reward_chips: 100
+        reward_chips: 1000
       }
     when 2
       exponent = 3 + 2 * (variation % 5)
@@ -65,7 +79,7 @@ class DailyChallenge < ApplicationRecord
         title: "Интегрирование по частям",
         prompt: "\\int_0^1 #{multiplier}e^x\\left((x-1)^{#{exponent}}+#{exponent}(x-1)^{#{exponent - 1}}\\right)\\,dx",
         answer: multiplier.to_s,
-        reward_chips: 100
+        reward_chips: 1000
       }
     else
       x_exponent = 1 + (variation % 3)
@@ -76,7 +90,7 @@ class DailyChallenge < ApplicationRecord
         title: "Интеграл по треугольной области",
         prompt: "\\int_0^1\\int_0^x #{coefficient}x^{#{x_exponent}}y^{#{y_exponent}}\\,dy\\,dx",
         answer: result.to_s,
-        reward_chips: 100
+        reward_chips: 1000
       }
     end
   end
