@@ -58,6 +58,39 @@
         finally {button.disabled=false}
       }
     }
+    let leaving = false
+    const postSeat = async (target, method, id) => {
+      const csrf = document.querySelector('meta[name=csrf-token]').content
+      return fetch(target, {method, credentials:'same-origin', headers:{'X-CSRF-Token':csrf},
+        body:new URLSearchParams({seat_id:id, lobby:'1'}),signal:AbortSignal.timeout(10000)})
+    }
+    const heartbeat = async () => {
+      const seat = get('room-state')?.dataset.seat
+      if (!room || !seat || leaving || !room.isConnected) return
+      try {
+        const response = await postSeat(room.dataset.heartbeat,'POST',seat)
+        if (response.status === 409) sync()
+      } catch { /* The next heartbeat retries within the grace period. */ }
+    }
+    const exitToLobby = async event => {
+      const link = event.target.closest('a')
+      const seat = get('room-state')?.dataset.seat
+      if (!room || !seat || !link || link.origin !== location.origin || link.pathname !== '/' ||
+          event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (leaving || !confirm('Покинуть стол и перейти в лобби? Остаток стека вернётся на баланс. В раздаче это пас, кроме ALL-IN.')) return
+      leaving = true
+      try {
+        const response = await postSeat(room.dataset.leave,'DELETE',seat)
+        if (!response.ok) throw Error()
+        location.assign(link.href)
+      } catch {
+        leaving = false
+        alert('Не удалось подтвердить выход. Проверьте соединение и повторите попытку.')
+        sync()
+      }
+    }
     let busy=false, again=false, stopped=false
     const url = location.href
     async function sync() {
@@ -71,17 +104,22 @@
         if (stopped || !pulse.isConnected) return
         if (!room) {
           const list=doc.querySelector('.lobby-main')
-          if (list) document.querySelector('.lobby-main').replaceWith(list)
+          if (list) {
+            document.querySelector('.lobby-main').replaceWith(list)
+            document.querySelector('.header-balance').replaceWith(doc.querySelector('.header-balance'))
+          }
           return
         }
         const next=doc.getElementById('room-state'), old=get('room-state')
-        if (!next || +next.dataset.version <= +old.dataset.version) return
+        if (!next || +next.dataset.version < +old.dataset.version) return
+        const seatChanged = next.dataset.occupied !== old.dataset.occupied || next.dataset.seat !== old.dataset.seat
+        if (!seatChanged && next.dataset.version === old.dataset.version) return
         const log=get('chat-log'), bottom=log.scrollHeight-log.scrollTop-log.clientHeight<35
         log.replaceChildren(...doc.getElementById('chat-log').childNodes)
         if (bottom) log.scrollTop=log.scrollHeight
         chat.hidden = !next.dataset.seat
         const actions=doc.getElementById('actions-log')
-        if (actions.innerHTML!==get('actions-log').innerHTML || next.dataset.seat!==old.dataset.seat) {
+        if (actions.innerHTML!==get('actions-log').innerHTML || seatChanged) {
           get('actions-log').replaceWith(actions)
           old.replaceWith(next)
           document.querySelector('.header-balance').replaceWith(doc.querySelector('.header-balance'))
@@ -95,7 +133,13 @@
     const timer=setInterval(sync,room?6500:18000)
     document.addEventListener('visibilitychange',sync)
     window.addEventListener('online',sync)
-    stop=()=>{stopped=true;clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',sync);window.removeEventListener('online',sync)}
+    const beat = room ? setInterval(heartbeat,20000) : null
+    if (room) {
+      document.addEventListener('click',exitToLobby,true)
+      document.addEventListener('visibilitychange',heartbeat)
+      heartbeat()
+    }
+    stop=()=>{stopped=true;clearInterval(beat);document.removeEventListener('click',exitToLobby,true);document.removeEventListener('visibilitychange',heartbeat);clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',sync);window.removeEventListener('online',sync)}
     sync()
   })
 })()
