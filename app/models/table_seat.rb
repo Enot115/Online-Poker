@@ -7,10 +7,17 @@ class TableSeat < ApplicationRecord
   scope :active, -> { where(left_at: nil) }
 
   validates :stack, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
-  validates :user_id, uniqueness: {
-    scope: :poker_table_id,
-    conditions: -> { where(left_at: nil) }
-  }
+  validates :user_id, uniqueness: { conditions: -> { where(left_at: nil) } }, if: -> { left_at.nil? }
+
+  GRACE = 2.minutes
+  before_create { self.seen_at = Time.current }
+
+  def self.release_expired!
+    cutoff = GRACE.ago
+    active.where("seen_at < ?", cutoff).order(:seen_at).limit(30).pluck(:id, :poker_table_id).each do |id, table_id|
+      PokerTable.find(table_id).release_seat!(id, expired_before: cutoff)
+    end
+  end
 
   def cash_out!
     with_lock do

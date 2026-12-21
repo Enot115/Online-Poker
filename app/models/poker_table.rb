@@ -29,14 +29,35 @@ class PokerTable < ApplicationRecord
   def join!(user)
     with_lock do
       raise ActiveRecord::RecordNotFound, "Table is not active" unless active?
+      # Competing joins lock different tables but share the same user row.
+      user.lock!
+      raise AlreadySeatedError if TableSeat.active.exists?(user_id: user.id)
       raise HandInProgressError, "A hand is already in progress" if poker_hands.active.exists?
-      raise AlreadySeatedError, "Player is already seated at this table" if table_seats.active.exists?(user:)
       raise TableFullError, "Table is full" if table_seats.active.count >= max_players
 
       transaction do
         user.debit_chips!(buy_in)
         table_seats.create!(user:, stack: buy_in).tap { record!("join", "#{user.name} занял место") }
       end
+    end
+  end
+
+  # All exits share the same lock order as moves. A delayed request can only
+  # release the exact seat it came from, never a later buy-in.
+  def release_seat!(seat_id, expired_before: nil)
+    with_lock do
+      seat = table_seats.active.lock.find_by(id: seat_id)
+      next unless seat
+      next if expired_before && seat.seen_at >= expired_before
+
+      hand = poker_hands.active.lock.first
+      if hand && hand.state["players"].any? { |p| p["seat_id"] == seat.id }
+        result = TexasHoldem.new(table: self, seats: []).depart(hand.state, seat.id)
+        hand.store_result!(result)
+      end
+      amount = seat.reload.cash_out!
+      record!("leave", "#{seat.user.name} покинул стол")
+      amount
     end
   end
 
