@@ -43,6 +43,21 @@ class PokerTablesController < ApplicationController
     end
   end
 
+  def rebuy
+    table = PokerTable.open.visible_to(current_user).find(params[:id])
+    seat = table.table_seats.active.find_by(user_id: current_user.id, id: params[:seat_id].to_s)
+    raise TableSeat::RebuyError, "Сначала займите место за столом." unless seat
+    raw = params[:amount].to_s.strip
+    raise TableSeat::RebuyError, "Введите целое число фишек больше нуля." unless raw.match?(/\A[1-9][0-9]{0,9}\z/)
+    status = seat.rebuy!(raw.to_i, version: params[:rebuy_version].to_s)
+    message = status == :queued ? "С баланса списано #{raw} фишек. Они добавятся в стек после раздачи." : "В стек добавлено #{raw} фишек."
+    redirect_to table_path(table), status: :see_other, notice: message
+  rescue TableSeat::RebuyError => error
+    redirect_to table_path(table), status: :see_other, alert: error.message
+  rescue User::InsufficientChipsError
+    redirect_to table_path(table), status: :see_other, alert: "Не хватает фишек на балансе. Уменьшите сумму или решите задачу."
+  end
+
   def heartbeat
     count = current_user.table_seats.active.where(poker_table_id: params[:id], id: params[:seat_id])
       .where("seen_at >= ?", TableSeat::GRACE.ago).update_all(seen_at: Time.current)
