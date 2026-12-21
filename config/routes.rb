@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   
   get "/tables/:id", to: "pages#table", as: :table
   post "/tables/:id/join", to: "poker_tables#join", as: :join_table
+  post "/tables/:id/heartbeat", to: "poker_tables#heartbeat", as: :seat_heartbeat
   delete "/tables/:id/leave", to: "poker_tables#leave", as: :leave_table
   post "/tables/:id/actions", to: "poker_tables#action", as: :table_action
   post "/tables/:id/next-hand", to: "poker_tables#next_hand", as: :next_hand
