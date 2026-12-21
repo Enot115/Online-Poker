@@ -1140,3 +1140,12 @@ h1 span { color: var(--green); }
   .room-grid .game-rail {display:contents}
   .room-grid .room-log {grid-template-columns:minmax(0,1fr)}
 }
+
+.rebuy-box,.rebuy-wait {margin:0 0 14px;padding:12px 16px;border:1px solid #d5c899;border-radius:14px;background:#fff9e9;color:#183e31;font-size:14px}
+.rebuy-box summary {cursor:pointer;font-weight:800;line-height:1.6}
+.rebuy-box summary span {display:inline-block;margin-left:12px;font-weight:600;color:#68531a}
+.rebuy-box form {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+.rebuy-box input[type=number] {padding:10px 12px;width:135px;max-width:100%;border-radius:8px;border:1px solid #aebfb4;background:white;color:#173c30;font-size:16px}
+.rebuy-box p {margin:9px 0 0;line-height:1.5}
+.rebuy-box a {color:#185343;text-decoration:underline}
+.rebuy-wait {background:#ddf4e3;border-color:#94c49f;font-weight:650}
