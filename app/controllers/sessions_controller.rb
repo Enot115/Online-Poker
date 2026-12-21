@@ -18,6 +18,7 @@ class SessionsController < ApplicationController
 
   def destroy
     user = current_user
+    user&.table_seats&.active&.includes(:poker_table)&.each { |seat| seat.poker_table.release_seat!(seat.id) }
     reset_session
     ActionCable.server.remote_connections.where(current_user: user).disconnect if user
     redirect_to root_path, notice: "Вы вышли из аккаунта."

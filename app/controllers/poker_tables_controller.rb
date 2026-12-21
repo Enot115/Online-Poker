@@ -2,6 +2,7 @@ class PokerTablesController < ApplicationController
   before_action :require_login
 
   def join
+    TableSeat.release_expired!
     @table = PokerTable.visible_to(current_user).find(params[:id])
     @table.with_lock do
       @table.join!(current_user)
@@ -10,8 +11,10 @@ class PokerTablesController < ApplicationController
     redirect_to table_path(@table), notice: "Вы заняли место за столом."
   rescue PokerTable::TableFullError
     redirect_to table_path(@table), alert: "За столом больше нет свободных мест."
-  rescue PokerTable::AlreadySeatedError
-    redirect_to table_path(@table), notice: "Вы уже сидите за этим столом."
+  rescue PokerTable::AlreadySeatedError, ActiveRecord::RecordNotUnique
+    occupied = TableSeat.active.find_by(user_id: current_user.id)
+    raise unless occupied
+    redirect_to table_path(occupied.poker_table_id), alert: "У вас уже есть место за столом «#{occupied.poker_table.name}». Чтобы сменить стол, сначала покиньте его."
   rescue PokerTable::HandInProgressError
     redirect_to table_path(@table), alert: "Нельзя занять место во время раздачи."
   rescue User::InsufficientChipsError
@@ -40,21 +43,20 @@ class PokerTablesController < ApplicationController
     end
   end
 
+  def heartbeat
+    count = current_user.table_seats.active.where(poker_table_id: params[:id], id: params[:seat_id])
+      .where("seen_at >= ?", TableSeat::GRACE.ago).update_all(seen_at: Time.current)
+    head(count == 1 ? :no_content : :conflict)
+  end
+
   def leave
     @table = PokerTable.visible_to(current_user).find(params[:id])
-    returned = @table.with_lock do
-      seat = @table.table_seats.active.find_by(user: current_user)
-      next unless seat
-      hand = @table.poker_hands.active.first
-      if hand && hand.state["players"].any? { |p| p["seat_id"] == seat.id }
-        result = TexasHoldem.new(table: @table, seats: []).depart(hand.state, seat.id)
-        hand.store_result!(result)
-      end
-      amount = seat.reload.cash_out!
-      @table.record!("leave", "#{current_user.name} покинул стол")
-      amount
-    end
-    redirect_to table_path(@table), notice: returned ? "Вы вышли из-за стола. Возвращено #{returned} фишек." : "Вы уже вышли."
+    seats = @table.table_seats.active.where(user_id: current_user.id)
+    seats = seats.where(id: params[:seat_id]) if params[:seat_id].present?
+    id = seats.pick(:id)
+    returned = @table.release_seat!(id) if id
+    destination = params[:lobby] == "1" ? root_path : table_path(@table)
+    redirect_to destination, status: :see_other, notice: returned ? "Вы вышли из-за стола. Возвращено #{returned} фишек." : "Вы уже вышли."
   end
 
   def chat

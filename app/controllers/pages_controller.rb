@@ -1,11 +1,14 @@
 class PagesController < ApplicationController
   def table
+    TableSeat.release_expired!
     @table = PokerTable.visible_to(current_user).find(params[:id])
     @events = @table.table_events.order(id: :desc).limit(80).to_a.reverse
     @friends = Friendship.friends(current_user) if current_user && @table.owner_id == current_user.id
     @seats = @table.table_seats.active.includes(:user).order(:created_at)
     @current_seat = @seats.find { |seat| seat.user_id == current_user&.id }
+    @occupied = current_user.table_seats.active.includes(:poker_table).first if current_user && !@current_seat
     @hand = @table.poker_hands.active.first || @table.poker_hands.order(id: :desc).first
+    @hand = nil if @hand&.state&.dig("cancelled")
   end
 
   def earn
