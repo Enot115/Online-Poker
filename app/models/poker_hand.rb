@@ -3,6 +3,18 @@ class PokerHand < ApplicationRecord
   belongs_to :poker_table
   scope :active, -> { where(finished_at: nil) }
 
+  INTERMISSION = 5.seconds
+
+  def self.start_next!(table, previous_id:, user:, seat_id:)
+    table.with_lock do
+      latest = table.poker_hands.order(id: :desc).first
+      next unless latest&.finished_at && latest.id.to_s == previous_id.to_s
+      next if latest.finished_at + INTERMISSION > Time.current
+      next unless table.active? && table.table_seats.active.exists?(id: seat_id, user_id: user.id)
+      start_for!(table)
+    end
+  end
+
   def self.start_for!(table)
     table.with_lock do
       active_hand = table.poker_hands.active.first
