@@ -2,7 +2,7 @@
   if (window.mathPokerLoaded) return
   window.mathPokerLoaded = true
   const get = id => document.getElementById(id)
-  let audio, stop, refresh
+  let audio, stop
   const enabled = () => localStorage.getItem('mpMute') !== '1'
   function unlock() {
     if (!enabled() || !window.AudioContext) return
@@ -29,6 +29,7 @@
     const pulse = get('table-pulse') || get('lobby-pulse')
     if (!pulse) return
     const room = document.querySelector('[data-room]')
+    if (room) room.style.overflowAnchor = 'none'
     const key = 'mpEvent:' + room?.dataset.room
     const chat = get('room-chat'), toggle = get('sound-toggle')
     function announce() {
@@ -102,6 +103,16 @@
         if (!res.ok || stopped || !pulse.isConnected) return
         const doc = new DOMParser().parseFromString(await res.text(),'text/html')
         if (stopped || !pulse.isConnected) return
+        renderInPlace(doc)
+      } catch { /* Reconcile after connectivity returns. */ }
+      finally {busy=false;if(again){again=false;sync()}}
+    }
+    function renderInPlace(doc) {
+      // Snapshot at paint time, not when the request starts: the player may
+      // have scrolled during a slow response. Keep space for disappearing controls.
+      const x = window.scrollX, y = window.scrollY
+      const chatOffset = get('chat-log')?.scrollTop || 0
+      try {
         if (!room) {
           const list=doc.querySelector('.lobby-main')
           if (list) {
@@ -116,11 +127,13 @@
         if (!seatChanged && next.dataset.version === old.dataset.version) return
         const log=get('chat-log'), bottom=log.scrollHeight-log.scrollTop-log.clientHeight<35
         log.replaceChildren(...doc.getElementById('chat-log').childNodes)
-        if (bottom) log.scrollTop=log.scrollHeight
+        log.scrollTop = bottom ? log.scrollHeight : chatOffset
         chat.hidden = !next.dataset.seat
         const actions=doc.getElementById('actions-log')
         if (actions.innerHTML!==get('actions-log').innerHTML || seatChanged) {
-          get('actions-log').replaceWith(actions)
+          const history = get('actions-log'), historyOffset = history.scrollTop
+          history.replaceWith(actions)
+          if (historyOffset > 0) actions.scrollTop = historyOffset
           const panel = get('rebuy-box'), replacement = next.querySelector('#rebuy-box')
           const keepDraft = !seatChanged && panel?.open && replacement && panel.dataset.version === replacement.dataset.version
           const focused = keepDraft && document.activeElement === panel.querySelector('#amount')
@@ -134,9 +147,107 @@
           document.querySelector('.header-balance').replaceWith(doc.querySelector('.header-balance'))
           announce()
         } else old.dataset.version=next.dataset.version
-      } catch { /* Reconcile after connectivity returns. */ }
-      finally {busy=false;if(again){again=false;sync()}}
+      } finally {
+        if (room && y > 0) {
+          const page = document.querySelector('main')
+          if (page) page.style.minHeight = Math.max(0, y + innerHeight - (page.getBoundingClientRect().top + scrollY)) + 'px'
+        }
+        if (scrollY !== y || scrollX !== x) window.scrollTo({top:y,left:x,behavior:'instant'})
+      }
     }
+
+    let submitting = false, toastTimer
+    function notify(text, error = false) {
+      let toast = get('table-notice')
+      if (!toast) {
+        toast = document.createElement('div')
+        toast.id = 'table-notice'
+        toast.setAttribute('role','status')
+        toast.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:1000;max-width:92vw;width:max-content;padding:12px 18px;border-radius:12px;color:white;font-size:15px;box-shadow:0 6px 24px #0003;pointer-events:none'
+        document.body.append(toast)
+      }
+      toast.style.background = error ? '#882f20' : '#124333'
+      toast.textContent = text
+      clearTimeout(toastTimer)
+      toastTimer = setTimeout(()=>toast.remove(),4000)
+    }
+
+    async function submitInPlace(event) {
+      const form = event.target
+      if (stopped || !pulse.isConnected || !(form instanceof HTMLFormElement) ||
+          form.method !== 'post' || new URL(form.action).origin !== location.origin ||
+          !form.closest('#room-state,.invite-line,.lobby-main')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (submitting) return
+      const question = form.dataset.turboConfirm
+      if (question && !confirm(question)) return
+      const body = new FormData(form)
+      submitting = true
+      const button = event.submitter
+      if (button) button.disabled = true
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST', body, credentials:'same-origin', cache:'no-store',
+          headers: {'Accept':'text/html','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},
+          signal: AbortSignal.timeout(20000)
+        })
+        if (!response.ok) throw Error()
+        const doc = new DOMParser().parseFromString(await response.text(),'text/html')
+        if (stopped || !pulse.isConnected) return
+        const destination = new URL(response.url)
+        if (destination.origin !== location.origin) throw Error()
+        if (destination.pathname !== location.pathname) {
+          location.assign(destination.href)
+          return
+        }
+        if (!doc.querySelector(room ? '#room-state' : '.lobby-main')) throw Error()
+        renderInPlace(doc)
+        const message = doc.querySelector('.flash')
+        if (message) notify(message.textContent.trim(),message.classList.contains('flash-alert'))
+      } catch {
+        if (pulse.isConnected && !stopped) {
+          notify('Не удалось подтвердить действие. Проверьте состояние стола.', true)
+          sync()
+        }
+      } finally {
+        submitting = false
+        if (button) button.disabled = false
+      }
+    }
+    window.addEventListener('submit',submitInPlace,true)
+    // Every seated browser may request the next deal. The table lock and
+    // previous hand id make the operation idempotent across tabs and players.
+    let clockNode, due = 0, pendingDeal = false
+    async function tickDeal() {
+      const node = get('next-deal')
+      if (!room || stopped || !pulse.isConnected || !node || leaving) return
+      if (node !== clockNode) {
+        clockNode = node
+        due = Date.now() + Number(node.dataset.delay)
+      }
+      const seconds = Math.ceil((due - Date.now())/1000)
+      const label = seconds > 0 ? 'Следующая раздача через ' + seconds + ' с' : 'Раздаём карты…'
+      if (node.textContent !== label) node.textContent = label
+      if (seconds > 0 || pendingDeal || submitting) return
+      pendingDeal = true
+      try {
+        const response = await fetch(node.dataset.url, {
+          method:'POST', credentials:'same-origin', signal:AbortSignal.timeout(10000),
+          headers:{'X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},
+          body:new URLSearchParams({previous_id:node.dataset.hand,seat_id:get('room-state').dataset.seat})
+        })
+        if (!response.ok || response.redirected) throw Error()
+        await sync()
+      } catch {
+        if (node.isConnected) node.textContent='Повторяем подключение…'
+      } finally {
+        if (clockNode === node) due = Date.now() + 2500
+        pendingDeal = false
+      }
+    }
+    const dealClock = room ? setInterval(tickDeal,250) : null
+    if (room) tickDeal()
     const observer=new MutationObserver(sync)
     observer.observe(pulse,{childList:true,subtree:true,characterData:true})
     const timer=setInterval(sync,room?6500:18000)
@@ -148,7 +259,13 @@
       document.addEventListener('visibilitychange',heartbeat)
       heartbeat()
     }
-    stop=()=>{stopped=true;clearInterval(beat);document.removeEventListener('click',exitToLobby,true);document.removeEventListener('visibilitychange',heartbeat);clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',sync);window.removeEventListener('online',sync)}
+    stop=()=>{
+      stopped=true
+      window.removeEventListener('submit',submitInPlace,true)
+      clearTimeout(toastTimer)
+      clearInterval(dealClock)
+      get('table-notice')?.remove()
+      clearInterval(beat);document.removeEventListener('click',exitToLobby,true);document.removeEventListener('visibilitychange',heartbeat);clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',sync);window.removeEventListener('online',sync)}
     sync()
   })
 })()
