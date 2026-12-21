@@ -44,7 +44,12 @@ class PokerHand < ApplicationRecord
         # A player who left after committing their last chips can still win.
         seat.user.credit_chips!(p["stack"]) if finished_at? && p["all_in"] && p["stack"].positive?
       else
-        seat.update!(stack: p.fetch("stack"))
+        # A rebuy is outside the current pot and cannot change an all-in.
+        if finished_at?
+          seat.update!(stack: p.fetch("stack") + seat.pending_rebuy, pending_rebuy: 0)
+        else
+          seat.update!(stack: p.fetch("stack"))
+        end
       end
     end
   end
