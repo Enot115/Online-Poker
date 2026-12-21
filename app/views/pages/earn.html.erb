@@ -4,29 +4,33 @@
 <% end %>
 
 <div class="screen-topline"><%= link_to "← Лобби", root_path, class: "back-link" %><span class="prototype-label"><span></span> ПОЧАСОВЫЙ ЧЕЛЛЕНДЖ</span></div>
-<section class="earn-page-heading"><p class="eyebrow">ИГРАЙТЕ БЕЗ ДЕНЕЖНЫХ ПОПОЛНЕНИЙ</p><h1>Фишки за <span>смекалку.</span></h1><p class="screen-lead">Вычислите интеграл и получите фишки для игры за столом.</p></section>
+<section class="earn-page-heading"><p class="eyebrow">ИГРАЙТЕ БЕЗ ДЕНЕЖНЫХ ПОПОЛНЕНИЙ</p><h1>Фишки за <span>смекалку.</span></h1><p class="screen-lead">Каждый час три задачи. За каждую начисляется отдельная награда.</p></section>
 
 <div class="earn-page-grid">
-  <section class="challenge-card">
-    <% if @challenge %>
-      <div class="challenge-card-head"><div><span class="challenge-kicker">ЗАДАЧА ЧАСА</span><h2><%= @challenge.title %></h2></div><span class="difficulty-tag"><i></i> Сложная</span></div>
-    <div class="challenge-progress"><span>Новая задача каждый час</span><span>Награда: <%= @challenge.reward_chips %> фишек</span></div>
-      <div class="problem-stage"><span class="problem-label">Вычислите значение интеграла</span><div class="equation">\[<%= @challenge.prompt %>\]</div><span class="problem-decoration">∫</span></div>
-      <% if logged_in? && !@challenge_completed %>
+  <div>
+  <% @tasks.each do |task| %>
+  <% completed = logged_in? && task.challenge_completions.exists?(user: current_user) %>
+  <section class="challenge-card" style="margin-bottom:18px">
+    <% if task %>
+      <div class="challenge-card-head"><div><span class="challenge-kicker">ЗАДАЧА ЧАСА</span><h2><%= task.title %></h2></div><span class="difficulty-tag"><i></i> <%= ["Сложная","Лёгкая","Средняя"][task.tier] %></span></div>
+    <div class="challenge-progress"><span>Новая задача каждый час</span><span>Награда: <%= task.reward_chips %> фишек</span></div>
+      <div class="problem-stage"><span class="problem-label"><%= task.tier == 2 ? "Найдите x" : "Вычислите значение" %></span><div class="equation">\[<%= task.prompt %>\]</div><span class="problem-decoration">∫</span></div>
+      <% if logged_in? && !completed %>
         <%= form_with url: solve_daily_challenge_path, method: :post, class: "answer-form" do %>
-          <%= hidden_field_tag :challenge_id, @challenge.id %><%= label_tag :answer, "Ваш ответ" %><%= number_field_tag :answer, nil, required: true, inputmode: "numeric", placeholder: "Введите число" %><button type="submit" class="button">Проверить ответ <span aria-hidden="true">→</span></button>
+          <%= hidden_field_tag :challenge_id, task.id, id: nil %><%= label_tag "answer_#{task.id}", "Ваш ответ" %><%= number_field_tag :answer, nil, id: "answer_#{task.id}", required: true, inputmode: "numeric", placeholder: "Введите число" %><button type="submit" class="button">Проверить ответ <span aria-hidden="true">→</span></button>
         <% end %>
-      <% elsif @challenge_completed %>
+      <% elsif completed %>
         <p class="challenge-completed">Задача решена. Награда уже зачислена.</p>
       <% else %>
         <p class="challenge-sign-in">Чтобы получить награду, <%= link_to "войдите в аккаунт", login_path %>.</p>
       <% end %>
-      <div class="challenge-reward"><span class="reward-icon" aria-hidden="true">◈</span><span>Награда за верный ответ<small>Зачисляется на игровой баланс</small></span><strong>+<%= @challenge.reward_chips %></strong></div>
+      <div class="challenge-reward"><span class="reward-icon" aria-hidden="true">◈</span><span>Награда за верный ответ<small>Зачисляется на игровой баланс</small></span><strong>+<%= task.reward_chips %></strong></div>
     <% else %>
       <h2>Задачи на сегодня пока нет</h2>
       <p>Загляните позже, чтобы пополнить игровой баланс.</p>
     <% end %>
   </section>
+  <% end %></div>
   <aside class="earn-side-column">
     <section class="balance-panel"><p class="eyebrow">ВАШ БАЛАНС</p><div class="balance-large"><%= logged_in? ? current_user.chip_balance : "—" %> <i>◈</i></div><span>игровых фишек</span><div class="balance-divider"></div><div class="balance-tip"><span>◎</span><p>Фишки нельзя купить. Получайте их за задачи и используйте за покерными столами.</p></div></section>
     <section class="streak-panel"><div class="panel-heading"><h2>Серия задач</h2><span>Эта неделя</span></div><div class="week-days"><% @challenge_week.each do |day| %><% day_classes = [] %><% day_classes << "day-done" if day[:completed] %><% day_classes << "day-current" if day[:current] %><div class="<%= day_classes.join(" ") %>"><i><%= day[:completed] ? "✓" : day[:current] ? "•" : "·" %></i><span><%= day[:label] %></span></div><% end %></div><p>Решите хотя бы одну задачу в день, чтобы отметить его в серии.</p></section>
