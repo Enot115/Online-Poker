@@ -9,6 +9,18 @@ class RebuyTest < ActiveSupport::TestCase
     @seat = @table.join!(@a)
   end
 
+  test "the timer cannot start early or deal twice" do
+    @table.join!(@b)
+    prior = @table.start_hand_if_ready!
+    prior.act!(user: @a, action: "fold")
+    request = -> { PokerHand.start_next!(@table, previous_id: prior.id, user: @a, seat_id: @seat.id) }
+    assert_nil request.call
+    travel 6.seconds do
+      assert_difference("PokerHand.count", 1) { 2.times { request.call } }
+      assert_equal 1, @table.poker_hands.active.count
+    end
+  end
+
   test "transfer once, reject duplicate, return full stack" do
     assert_equal :applied, @seat.rebuy!(125, version: "0")
     assert_raises(TableSeat::RebuyError) { @seat.rebuy!(125, version: "0") }
