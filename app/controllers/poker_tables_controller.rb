@@ -36,6 +36,12 @@ class PokerTablesController < ApplicationController
     @table = PokerTable.visible_to(current_user).find(params[:id])
     raise ActiveRecord::RecordNotFound unless @table.table_seats.active.exists?(user: current_user)
 
+    if params[:previous_id].present?
+      TableSeat.release_expired!
+      PokerHand.start_next!(@table, previous_id: params[:previous_id], user: current_user, seat_id: params[:seat_id])
+      return head :no_content
+    end
+
     if @table.start_hand_if_ready!
       redirect_to table_path(@table), notice: "Новая раздача началась."
     else
@@ -50,6 +56,7 @@ class PokerTablesController < ApplicationController
     raw = params[:amount].to_s.strip
     raise TableSeat::RebuyError, "Введите целое число фишек больше нуля." unless raw.match?(/\A[1-9][0-9]{0,9}\z/)
     status = seat.rebuy!(raw.to_i, version: params[:rebuy_version].to_s)
+    table.start_hand_if_ready! if status == :applied && !table.poker_hands.exists?
     message = status == :queued ? "С баланса списано #{raw} фишек. Они добавятся в стек после раздачи." : "В стек добавлено #{raw} фишек."
     redirect_to table_path(table), status: :see_other, notice: message
   rescue TableSeat::RebuyError => error
