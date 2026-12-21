@@ -4,7 +4,7 @@
 <section class="rail-panel">
   <h2>Поиск по имени</h2>
   <%= form_with url: club_path, method: :get do |f| %>
-    <%= f.search_field :q, value: params[:q], placeholder: "Имя игрока", required: true, maxlength: 60 %>
+    <%= f.search_field :q, value: params[:q], placeholder: "Имя игрока", required: true, maxlength: 60, size: 18 %>
     <%= f.submit "Найти", class: "button" %>
   <% end %>
   <% if params[:q].present? && @matches.empty? %><p>Новых игроков с таким именем нет.</p><% end %>
@@ -30,7 +30,7 @@
   <h2>Создать закрытый стол</h2>
   <p>Войти сможете только вы и приглашённые друзья. Вход стоит 10 больших блайндов.</p>
   <%= form_with url: create_room_path do |f| %>
-    <%= f.text_field :name, placeholder: "Название стола", maxlength: 40, required: true %>
+    <%= f.text_field :name, placeholder: "Название стола", maxlength: 40, size: 18, required: true %>
     <%= f.select :places, (2..6).map { |n| ["Мест · #{n}", n] }, selected: 6 %>
     <%= f.select :blind, [10,20,50,100].map { |n| ["#{n/2} / #{n} · вход #{n*10}", n] }, selected: 20 %>
     <%= f.submit "Создать стол", class: "button" %>

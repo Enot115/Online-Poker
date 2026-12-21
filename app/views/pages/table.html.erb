@@ -30,8 +30,8 @@
           <% @events.select { |e| e.kind == "chat" }.last(40).each do |e| %><p><%= e.body %></p><% end %>
         <% else %><p>Займите место для общения.</p><% end %>
       </div>
-      <%= form_with url: chat_path(@table), id: "room-chat", hidden: !@current_seat, data: { turbo: false } do |f| %>
-        <%= f.text_field :body, maxlength: 280, required: true, autocomplete: "off", placeholder: "Сообщение…", aria: {label: "Сообщение"} %>
+      <%= form_with url: chat_path(@table), id: "room-chat", html: { hidden: !@current_seat }, data: { turbo: false } do |f| %>
+        <%= f.text_field :body, maxlength: 280, size: 12, required: true, autocomplete: "off", placeholder: "Сообщение…", aria: {label: "Сообщение"} %>
         <%= f.submit "→", class: "button", aria: {label: "Отправить"} %>
       <% end %>
     </section>
