@@ -4,6 +4,47 @@
   const get = id => document.getElementById(id)
   let audio, stop
   const enabled = () => localStorage.getItem('mpMute') !== '1'
+  // Compare rendered hands, not event numbers: chat and bets also redraw the room.
+  function animateCards(previous, view) {
+    if (!view?.dataset.handId || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const fresh = previous?.dataset.handId !== view.dataset.handId
+    if (!previous && view.dataset.street !== 'preflop') return
+
+    const hands = [...view.querySelectorAll('.hole-cards')]
+    const board = view.querySelector('.community-cards')
+    const before = fresh ? 0 : previous.querySelectorAll('.community-cards .playing-card:not(.card-back)').length
+    const revealed = [...board.querySelectorAll('.playing-card:not(.card-back)')].slice(before)
+    const flip = (card, delay) => {
+      card.style.setProperty('--flip-delay', delay + 'ms')
+      card.classList.add('card-reveal')
+    }
+    const boardDelay = fresh ? hands.length * 90 + 300 : 0
+    revealed.forEach((card, i) => flip(card, boardDelay + i * 95))
+
+    if (!fresh) {
+      // Only cards exposed by the server at showdown may turn face up.
+      hands.forEach((hand, i) => {
+        const old = previous.querySelector('.hole-cards[data-seat-id="' + hand.dataset.seatId + '"]')
+        if (!old?.querySelector('.card-back')) return
+        hand.querySelectorAll('.playing-card:not(.card-back)').forEach((card, j) =>
+          flip(card, revealed.length * 95 + i * 55 + j * 70))
+      })
+      return
+    }
+
+    // Deal one card per seat on each pass, from the actual center on any screen.
+    const center = board.getBoundingClientRect()
+    const targets = hands.flatMap((hand, i) => [...hand.children].map((card, j) => ({
+      card, box: card.getBoundingClientRect(), delay: (j * hands.length + i) * 45
+    })))
+    targets.forEach(({card, box, delay}) => {
+      card.style.setProperty('--from-x', center.x + (center.width - box.width) / 2 - box.x + 'px')
+      card.style.setProperty('--from-y', center.y + (center.height - box.height) / 2 - box.y + 'px')
+      card.style.setProperty('--deal-delay', delay + 'ms')
+      card.classList.add('card-deal')
+      if (!card.classList.contains('card-back')) flip(card, delay + 245)
+    })
+  }
   function unlock() {
     if (!enabled() || !window.AudioContext) return
     audio ||= new AudioContext()
@@ -40,6 +81,7 @@
       if (events.length) sessionStorage.setItem(key, events[0].dataset.event)
     }
     if (room) {
+      animateCards(null, get('game-view'))
       const label = () => toggle.textContent = enabled() ? '♫ Звук вкл.' : 'Звук выкл.'
       label()
       toggle.onclick = () => {localStorage.setItem('mpMute',enabled()?'1':'0');label();unlock();play('check')}
@@ -143,6 +185,7 @@
             if (amount) amount.value = panel.querySelector('#amount')?.value ?? amount.value
           }
           old.replaceWith(next)
+          animateCards(old.querySelector('#game-view'), get('game-view'))
           if (focused) replacement.querySelector('#amount')?.focus({preventScroll:true})
           document.querySelector('.header-balance').replaceWith(doc.querySelector('.header-balance'))
           announce()

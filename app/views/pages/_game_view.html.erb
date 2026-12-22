@@ -8,7 +8,7 @@
 <% other_positions = %w[seat-top seat-left seat-right seat-bottom-left seat-bottom-right seat-observer] %>
 <% other_seat_index = 0 %>
 
-<div id="game-view">
+<div id="game-view" data-hand-id="<%= hand&.id %>" data-street="<%= state["street"] %>">
   <div class="game-layout">
     <section class="game-column" aria-label="Игровой стол">
       <div class="poker-table-wrap">
@@ -37,7 +37,7 @@
               <span><%= seat.user.name %><%= " (вы)" if seat.user_id == current_user&.id %></span>
               <b><%= stack %><%= " · ALL-IN" if player && player["all_in"] && !state["finished"] %> <i>◈</i></b>
               <% if player %>
-                <div class="hole-cards">
+                <div class="hole-cards" data-seat-id="<%= seat.id %>">
                   <% if show_cards %>
                     <% player.fetch("hole_cards").each do |card| %>
                       <% suit = card_suits.fetch(card[-1]) %>

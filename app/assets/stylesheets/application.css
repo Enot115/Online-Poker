@@ -1149,3 +1149,44 @@ h1 span { color: var(--green); }
 .rebuy-box p {margin:9px 0 0;line-height:1.5}
 .rebuy-box a {color:#185343;text-decoration:underline}
 .rebuy-wait {background:#ddf4e3;border-color:#94c49f;font-weight:650}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-grid .playing-card.card-deal {
+    animation: mp-deal 290ms cubic-bezier(.18,.75,.32,1) var(--deal-delay) backwards;
+  }
+  .room-grid .playing-card.card-reveal {
+    position: relative;
+    animation: mp-flip 350ms ease-in-out var(--flip-delay) backwards;
+  }
+  .room-grid .playing-card.card-deal.card-reveal {
+    animation: mp-deal 290ms cubic-bezier(.18,.75,.32,1) var(--deal-delay) backwards,
+               mp-flip 350ms ease-in-out var(--flip-delay) backwards;
+  }
+  .room-grid .playing-card.card-reveal::after {
+    content: "◆";
+    position: absolute;
+    inset: -1px;
+    display: grid;
+    place-items: center;
+    border-radius: inherit;
+    border: 1px solid #c6a958;
+    background: repeating-linear-gradient(45deg,#244869,#244869 3px,#305879 3px,#305879 6px);
+    color: white;
+    opacity: 0;
+    animation: mp-back 350ms steps(1) var(--flip-delay) backwards;
+  }
+  @keyframes mp-deal {
+    from { translate: var(--from-x) var(--from-y); rotate: -22deg; scale: .72; opacity: 0; }
+    14% { opacity: 1; }
+    to { translate: 0 0; rotate: 0deg; scale: 1; opacity: 1; }
+  }
+  @keyframes mp-flip {
+    from { transform: perspective(520px) rotateY(-180deg); }
+    50% { transform: perspective(520px) translateY(-5px) rotateY(-90deg); }
+    to { transform: perspective(520px) rotateY(0deg); }
+  }
+  @keyframes mp-back {
+    from { opacity: 1; }
+    50%, to { opacity: 0; }
+  }
+}
