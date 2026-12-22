@@ -1190,3 +1190,37 @@ h1 span { color: var(--green); }
     50%, to { opacity: 0; }
   }
 }
+
+.room-grid .playing-card.combo-card {
+  outline: 2px solid #ffdc72;
+  outline-offset: 1px;
+  box-shadow: 0 0 15px #ffd365a8, inset 0 0 12px #ffe59990;
+  background: linear-gradient(160deg, #fffef9, #ffedb2);
+}
+.table-combo {
+  position: absolute;
+  top: 71%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 4px 13px;
+  border: 1px solid #d5b568;
+  border-radius: 20px;
+  background: #102f28;
+  color: #ffe192;
+  font: 800 13px/1.2 Manrope, sans-serif;
+}
+.room-grid #turn-clock {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffaf0 81%, transparent 83%),
+    conic-gradient(currentColor var(--time-left, 100%), #d8d6c9 0);
+  color: #176345;
+  font: 800 13px/1 Manrope, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.room-grid #turn-clock.urgent { color: #b52e23; }

@@ -2,6 +2,9 @@ class PagesController < ApplicationController
   def table
     TableSeat.release_expired!
     @table = PokerTable.visible_to(current_user).find(params[:id])
+    # Recover overdue turns after a restart of the in-process job queue.
+    active_hand = @table.poker_hands.active.first
+    active_hand.expire_turn! if active_hand&.turn_expired?
     @events = @table.table_events.order(id: :desc).limit(80).to_a.reverse
     @friends = Friendship.friends(current_user) if current_user && @table.owner_id == current_user.id
     @seats = @table.table_seats.active.includes(:user).order(:created_at)

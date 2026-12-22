@@ -3,6 +3,8 @@
 <% current_player = players.find { |player| player["user_id"] == state["current_player_id"] } %>
 <% current_seat = seats.find { |seat| seat.user_id == current_user&.id } %>
 <% current_hand_player = players.find { |player| player["seat_id"] == current_seat&.id } %>
+<% visible_cards = current_hand_player && !current_hand_player["folded"] ? current_hand_player["hole_cards"] + state["board"] : [] %>
+<% best, highlighted = HandLabel.best(visible_cards) %>
 <% call_amount = current_hand_player ? [state.fetch("current_bet", 0) - current_hand_player.fetch("street_bet", 0), 0].max : 0 %>
 <% card_suits = { "C" => "♣", "D" => "♦", "H" => "♥", "S" => "♠" } %>
 <% other_positions = %w[seat-top seat-left seat-right seat-bottom-left seat-bottom-right seat-observer] %>
@@ -18,10 +20,13 @@
           <div class="community-cards" aria-label="Общие карты">
             <% state.fetch("board", []).each do |card| %>
               <% suit = card_suits.fetch(card[-1]) %>
-              <span class="playing-card <%= "card-red" if %w[H D].include?(card[-1]) %>"><%= card[0...-1] == "T" ? "10" : card[0...-1] %><small><%= suit %></small></span>
+              <span class="playing-card <%= "combo-card" if highlighted.include?(card) %> <%= "card-red" if %w[H D].include?(card[-1]) %>"><%= card[0...-1] == "T" ? "10" : card[0...-1] %><small><%= suit %></small></span>
             <% end %>
             <% (5 - state.fetch("board", []).size).times do %><span class="playing-card card-back">◆</span><% end %>
           </div>
+          <% if best %>
+            <div class="table-combo"><%= HandLabel::NAMES.fetch(best) %></div>
+          <% end %>
           <% seats.each do |seat| %>
             <% player = players.find { |entry| entry["seat_id"] == seat.id } %>
             <% if seat.user_id == current_user&.id %>
@@ -41,7 +46,7 @@
                   <% if show_cards %>
                     <% player.fetch("hole_cards").each do |card| %>
                       <% suit = card_suits.fetch(card[-1]) %>
-                      <span class="playing-card <%= "card-red" if %w[H D].include?(card[-1]) %>"><%= card[0...-1] == "T" ? "10" : card[0...-1] %><small><%= suit %></small></span>
+                      <span class="playing-card <%= "combo-card" if highlighted.include?(card) %> <%= "card-red" if %w[H D].include?(card[-1]) %>"><%= card[0...-1] == "T" ? "10" : card[0...-1] %><small><%= suit %></small></span>
                     <% end %>
                   <% else %>
                     <span class="playing-card card-back">◆</span><span class="playing-card card-back">◆</span>
@@ -54,7 +59,10 @@
       </div>
 
       <% if hand&.state&.dig("last_action") %>
-        <div class="turn-banner"><span class="turn-indicator"></span><strong><%= current_player && current_player["user_id"] == current_user&.id ? "Ваш ход" : current_player ? "Ход: #{current_player['name']}" : "Итог раздачи" %></strong><span><%= state["last_action"] %></span><small><%= state["pot"] %> ◈ в банке</small></div>
+        <div class="turn-banner"><% if current_player %>
+            <% remaining = (hand.turn_deadline - Time.current.to_f).clamp(0, PokerHand::TURN_LIMIT.to_i) %>
+            <span id="turn-clock" role="timer" aria-label="Осталось времени на ход" data-ms="<%= (remaining * 1000).ceil %>" data-limit="<%= PokerHand::TURN_LIMIT.to_i * 1000 %>" title="Когда время выйдет, автоматически сработает чек или пас, если нужно уравнять ставку."><%= remaining.ceil %> с</span>
+          <% end %><strong><%= current_player && current_player["user_id"] == current_user&.id ? "Ваш ход" : current_player ? "Ход: #{current_player['name']}" : "Итог раздачи" %></strong><span><%= state["last_action"] %></span><small><%= state["pot"] %> ◈ в банке</small></div>
       <% end %>
 
       <% if current_seat && hand&.finished_at.nil? && current_hand_player %>
@@ -128,7 +136,6 @@
           <% seats.each do |seat| %><div class="player-line <%= "player-line-you" if seat.user_id == current_user&.id %>"><div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div><span><%= seat.user.name %><small><%= seat.user_id == current_user&.id ? "Ваше место" : (players.find { |player| player["seat_id"] == seat.id }&.dig("folded") ? "Пас" : "В игре") %></small></span><b><%= seat.stack %></b></div><% end %>
         <% else %><p class="empty-players">Пока никто не занял место.</p><% end %>
       </section>
-      <% best = HandLabel.index(current_hand_player["hole_cards"] + state["board"]) if current_hand_player && !current_hand_player["folded"] %>
       <section class="rail-panel ranks"><h2>Комбинации</h2>
         <% HandLabel::NAMES.each_with_index.to_a.reverse_each do |label, i| %>
           <div class="<%= "best" if i == best %>"><%= label %><small><%= %w[A·K·9·5·2 A·A A·A·K·K 7·7·7 5·6·7·8·9 ♥♥♥♥♥ K·K·K·2·2 8·8·8·8 5–9♠ 10–A♠][i] %></small></div>

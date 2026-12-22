@@ -185,6 +185,7 @@
             if (amount) amount.value = panel.querySelector('#amount')?.value ?? amount.value
           }
           old.replaceWith(next)
+          tickTurn()
           animateCards(old.querySelector('#game-view'), get('game-view'))
           if (focused) replacement.querySelector('#amount')?.focus({preventScroll:true})
           document.querySelector('.header-balance').replaceWith(doc.querySelector('.header-balance'))
@@ -289,6 +290,29 @@
         pendingDeal = false
       }
     }
+    let turnNode, turnDue = 0, retryAt = 0
+    function tickTurn() {
+      const node = get('turn-clock')
+      if (!node || stopped || document.hidden) return
+      const now = Date.now()
+      if (turnNode !== node) {
+        turnNode = node
+        turnDue = now + Number(node.dataset.ms)
+        retryAt = turnDue
+      }
+      const left = Math.max(0, turnDue - now)
+      const label = Math.ceil(left / 1000) + ' с'
+      if (node.textContent !== label) node.textContent = label
+      node.style.setProperty('--time-left', (100 * left / Number(node.dataset.limit)) + '%')
+      node.classList.toggle('urgent', left <= 5000)
+      // The server alone decides when to check or fold.
+      if (now >= retryAt && !busy && !submitting) {
+        retryAt = now + 2000
+        sync()
+      }
+    }
+    const turnClock = room ? setInterval(tickTurn, 150) : null
+    if (room) tickTurn()
     const dealClock = room ? setInterval(tickDeal,250) : null
     if (room) tickDeal()
     const observer=new MutationObserver(sync)
@@ -306,6 +330,7 @@
       stopped=true
       window.removeEventListener('submit',submitInPlace,true)
       clearTimeout(toastTimer)
+      clearInterval(turnClock)
       clearInterval(dealClock)
       get('table-notice')?.remove()
       clearInterval(beat);document.removeEventListener('click',exitToLobby,true);document.removeEventListener('visibilitychange',heartbeat);clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',sync);window.removeEventListener('online',sync)}

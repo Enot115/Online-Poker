@@ -117,6 +117,10 @@ class CoreGameplayTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".seat-you .hole-cards .playing-card", count: 2
     assert_select ".seat-top .hole-cards .card-back", count: 2
+    assert_select ".seat-you .combo-card", minimum: 1
+    assert_select ".seat-top .combo-card", count: 0
+    assert_select ".table-combo", count: 1
+    assert_select "#turn-clock[data-limit='20000']", count: 1
     assert_select "form[action='#{table_action_path(table)}'] input[name=move][value=fold]"
 
     post table_action_path(table), params: { move: "fold" }

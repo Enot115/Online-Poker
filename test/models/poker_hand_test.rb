@@ -80,4 +80,29 @@ class PokerHandTest < ActiveSupport::TestCase
     assert_equal @players.last.id, state["current_player_id"]
     assert_equal 60, state["pot"]
   end
+
+  test "late bet folds once when chips are owed" do
+    travel 19.seconds do
+      TurnTimeoutJob.perform_now(@hand.id)
+      assert_nil @hand.reload.finished_at
+    end
+    travel 21.seconds do
+      @hand.act!(user: @players.first, action: "all_in")
+      TurnTimeoutJob.perform_now(@hand.id)
+      assert_equal [@players.last.id], @hand.reload.state["winner_ids"]
+      assert_equal 1, @table.table_events.where(kind: "fold").count
+      assert_equal [190, 210], @table.table_seats.order(:id).pluck(:stack)
+    end
+  end
+
+  test "free move checks and the same player gets a fresh deadline on the flop" do
+    @hand.act!(user: @players.first, action: "call")
+    travel 21.seconds do
+      2.times { TurnTimeoutJob.perform_now(@hand.id) }
+      assert_equal "flop", @hand.reload.state["street"]
+      assert_equal @players.last.id, @hand.state["current_player_id"]
+      assert_in_delta 20, @hand.turn_deadline - Time.current.to_f, 0.01
+      assert_equal 1, @table.table_events.where(kind: "check").count
+    end
+  end
 end

@@ -4,6 +4,42 @@ class PokerHand < ApplicationRecord
   scope :active, -> { where(finished_at: nil) }
 
   INTERMISSION = 5.seconds
+  TURN_LIMIT = 20.seconds
+
+  # A departure can modify the hand without changing whose turn it is.
+  before_save do
+    if finished_at?
+      state.delete("turn_deadline")
+    elsif state["current_player_id"]
+      previous = state_in_database || {}
+      if previous.values_at("street", "current_player_id") != state.values_at("street", "current_player_id")
+        state["turn_deadline"] = TURN_LIMIT.from_now.to_f
+      else
+        state["turn_deadline"] ||= (updated_at || Time.current).since(TURN_LIMIT).to_f
+      end
+    end
+  end
+
+  after_commit on: [:create, :update] do
+    if !finished_at? && state["turn_deadline"]
+      TurnTimeoutJob.set(wait_until: Time.at(state["turn_deadline"])).perform_later(id)
+    end
+  end
+
+  def turn_deadline
+    state["turn_deadline"] || (updated_at + TURN_LIMIT).to_f
+  end
+
+  def turn_expired?
+    !finished_at? && state["current_player_id"].present? && Time.current.to_f >= turn_deadline
+  end
+
+  def expire_turn!
+    poker_table.with_lock do
+      lock!
+      apply_timeout! if turn_expired?
+    end
+  end
 
   def self.start_next!(table, previous_id:, user:, seat_id:)
     table.with_lock do
@@ -34,6 +70,8 @@ class PokerHand < ApplicationRecord
     poker_table.with_lock do
       lock!
       raise HandInProgressError if finished_at? || (revision && revision != updated_at.iso8601(6))
+      # Commit the automatic move instead of accepting a late bet.
+      next apply_timeout! if turn_expired?
       result = TexasHoldem.new(table: poker_table, seats: []).act(state:, user_id: user.id, action:, raise_to:)
       store_result!(result)
       poker_table.record!(action.to_s, result["action_text"] || result["last_action"])
@@ -64,5 +102,17 @@ class PokerHand < ApplicationRecord
         end
       end
     end
+  end
+
+  private
+
+  def apply_timeout!
+    player = state.fetch("players").find { |p| p["user_id"] == state["current_player_id"] }
+    action = player.fetch("street_bet") < state.fetch("current_bet") ? "fold" : "check"
+    result = TexasHoldem.new(table: poker_table, seats: []).act(state:, user_id: player["user_id"], action:)
+    message = "Время вышло · #{result.fetch('action_text')}"
+    result["last_action"] = message unless result["finished"]
+    store_result!(result)
+    poker_table.record!(action, message)
   end
 end
