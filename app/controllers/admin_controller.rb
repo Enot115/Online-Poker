@@ -17,6 +17,18 @@ class AdminController < ApplicationController
     @events = AdminEvent.order(id: :desc).limit(20)
   end
 
+  def support
+    url = params.require(:settings).fetch(:support_url).to_s.strip.presence
+    current_user.with_lock do
+      setting = ClubSetting.find_or_initialize_by(id: 1)
+      setting.update!(support_url: url)
+      audit(url ? "Ссылка поддержки обновлена" : "Ссылка поддержки отключена")
+    end
+    redirect_to admin_path, status: :see_other, notice: "Настройки поддержки сохранены."
+  rescue ActiveRecord::RecordInvalid
+    redirect_to admin_path, status: :see_other, alert: "Укажите полную публичную ссылку HTTPS без логина и пароля."
+  end
+
   def player
     player = User.find(params[:id])
     player.with_lock do

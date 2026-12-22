@@ -14,6 +14,9 @@ Rails.application.routes.draw do
   get "/admin", to: "admin#index", as: :admin
   post "/admin/users/:id", to: "admin#player", as: :admin_player
   post "/admin/tables/:id", to: "admin#table", as: :admin_table
+  get "/shop", to: "shop#index", as: :shop
+  post "/shop/:sku", to: "shop#apply", as: :shop_item
+  patch "/admin/support", to: "admin#support", as: :admin_support
   root "home#show"
   get "/up", to: "rails/health#show", as: :rails_health_check
   mount ActionCable.server => "/cable"

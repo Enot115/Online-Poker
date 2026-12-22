@@ -1,0 +1,22 @@
+<section class="club-support">
+  <div class="heart-ace" aria-hidden="true">A<small>♥</small></div>
+  <div>
+    <h2>Туз червей</h2>
+    <% if (url = ClubSetting.support_url).present? %>
+      <p>Помоги оплачивать сервер и развивать MathPoker. Донат добровольный, без фишек и игровых бонусов.</p>
+      <%= link_to "♥ Поддержать проект ↗", url, target: "_blank", rel: "noopener noreferrer", class: "support-action" %>
+    <% else %>
+      <p>За хорошим столом всегда есть место для друга.</p>
+      <button type="button" class="support-action" data-open-dialog="support-dialog">♥ Поддержать проект</button>
+      <dialog id="support-dialog" class="club-dialog">
+        <form method="dialog" data-turbo="false"><button aria-label="Закрыть" class="dialog-close">×</button></form>
+        <div class="heart-ace" aria-hidden="true">A<small>♥</small></div>
+        <h2>Пригласи друзей в клуб</h2>
+        <p>Донаты пока не подключены. Поддержать MathPoker уже можно — отправь друзьям ссылку и соберите свой стол.</p>
+        <input readonly value="<%= root_url %>" aria-label="Ссылка на MathPoker" id="club-address">
+        <button type="button" class="button" id="copy-club">Скопировать ссылку</button>
+        <%= link_to "Создать приватный стол →", club_path, class: "dialog-link" if logged_in? %>
+      </dialog>
+    <% end %>
+  </div>
+</section>

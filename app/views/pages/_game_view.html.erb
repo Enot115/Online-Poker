@@ -10,7 +10,7 @@
 <% other_positions = %w[seat-top seat-left seat-right seat-bottom-left seat-bottom-right seat-observer] %>
 <% other_seat_index = 0 %>
 
-<div id="game-view" data-moves="<%= state.fetch("moves", []).to_json %>" data-combo="<%= best %>" data-hand-id="<%= hand&.id %>" data-street="<%= state["street"] %>">
+<div id="game-view" data-deck="<%= current_user&.deck_style || "classic" %>" data-felt="<%= current_user&.felt_style || "emerald" %>" data-moves="<%= state.fetch("moves", []).to_json %>" data-combo="<%= best %>" data-hand-id="<%= hand&.id %>" data-street="<%= state["street"] %>">
   <div class="game-layout">
     <section class="game-column" aria-label="Игровой стол">
       <div class="poker-table-wrap">

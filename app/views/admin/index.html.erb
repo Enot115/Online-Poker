@@ -3,6 +3,14 @@
   <p class="eyebrow">MATHPOKER · УПРАВЛЕНИЕ</p>
   <h1>Панель клуба</h1>
   <nav><a href="#players">Игроки · <%= User.count %></a><a href="#rooms">Открытые столы · <%= PokerTable.open.count %></a><a href="#audit">Журнал действий</a></nav>
+  <section class="rail-panel" id="support">
+    <h2>Поддержать проект</h2>
+    <p>Укажите публичную страницу донатов. Оставьте поле пустым, чтобы вместо неё предлагать игрокам поделиться ссылкой на клуб.</p>
+    <%= form_with url: admin_support_path, method: :patch, scope: :settings do |f| %>
+      <%= f.url_field :support_url, value: ClubSetting.support_url, placeholder: "https://…", maxlength: 1024, aria: {label: "Ссылка для донатов"} %>
+      <%= f.submit "Сохранить ссылку", class: "button button-small" %>
+    <% end %>
+  </section>
   <section class="rail-panel" id="players">
     <h2>Игроки</h2>
     <%= form_with url: admin_path, method: :get do |f| %>

@@ -3,6 +3,7 @@ class User < ApplicationRecord
 
   class InsufficientChipsError < StandardError; end
 
+  has_many :cosmetic_purchases, dependent: :destroy
   has_many :table_seats, dependent: :destroy
   has_many :poker_tables, through: :table_seats
   has_many :challenge_completions, dependent: :destroy

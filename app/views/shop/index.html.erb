@@ -1,0 +1,76 @@
+<% content_for :title, "Магазин" %>
+<% categories = {deck_style: "Колоды", felt_style: "Столы"} %>
+<% selected = {deck_style: current_user&.deck_style || "classic", felt_style: current_user&.felt_style || "emerald"} %>
+<section class="boutique">
+  <header class="shop-head">
+    <div><p class="eyebrow">MATHPOKER · КОЛЛЕКЦИЯ</p><h1>Магазин</h1>
+      <p>Собери свой комплект. Покупки остаются в аккаунте, оформление видишь только ты.</p>
+    </div>
+    <div class="shop-wallet">
+      <% if logged_in? %>
+        <span>Доступно для покупок</span>
+        <strong><%= number_with_delimiter(current_user.chip_balance, delimiter: " ") %> ◈</strong>
+        <%= link_to "Заработать фишки →", earn_chips_path %>
+      <% else %>
+        <%= link_to "Войти для покупок →", login_path %>
+      <% end %>
+    </div>
+  </header>
+  <% categories.each do |slot, title| %>
+    <section class="shop-group" id="group-<%= slot %>">
+      <h2><%= title %></h2>
+      <div class="shop-grid">
+        <% CosmeticPurchase::CATALOG.values.select { |item| item.slot == slot }.each do |item| %>
+          <% active = selected[slot] == item.sku %>
+          <% owned = item.price.zero? || @owned.include?(item.sku) %>
+          <article class="shop-item <%= "chosen" if active %>" data-sku="<%= item.sku %>">
+            <button type="button" class="swatch" data-open-dialog="fitting" data-slot="<%= slot %>" data-value="<%= item.sku %>" aria-label="Примерить · <%= item.name %>">
+              <% if slot == :deck_style %>
+                <span class="sample-deck" data-deck="<%= item.sku %>" aria-hidden="true">
+                  <span class="playing-card card-back">◆</span><span class="playing-card card-red">A<small>♥</small></span><span class="playing-card">K<small>♠</small></span>
+                </span>
+              <% else %>
+                <span class="sample-felt" data-felt="<%= item.sku %>" aria-hidden="true"><span>♠</span></span>
+              <% end %>
+              <span class="try-on">Примерить</span>
+            </button>
+            <div class="shop-caption">
+              <h3><%= item.name %></h3>
+              <small><%= item.price.zero? ? "Базовый стиль" : owned ? "В коллекции" : "#{number_with_delimiter(item.price, delimiter: ' ')} ◈" %></small>
+              <% if active %>
+                <span class="shop-active">✓ Выбрано</span>
+              <% elsif !logged_in? %>
+                <%= link_to "Войти", login_path, class: "shop-cta" %>
+              <% elsif owned %>
+                <%= button_to "Применить", shop_item_path(item.sku), params: {operation: "equip"}, class: "shop-cta" %>
+              <% elsif current_user.chip_balance < item.price %>
+                <%= link_to "Не хватает #{item.price - current_user.chip_balance} ◈", earn_chips_path, class: "shop-cta shortfall" %>
+              <% else %>
+                <%= button_to "Купить и применить", shop_item_path(item.sku), params: {operation: "buy"}, class: "shop-cta",
+                     form: {data: {turbo_confirm: "Купить «#{item.name}» за #{item.price} фишек и применить? Останется #{current_user.chip_balance - item.price} фишек."}} %>
+              <% end %>
+            </div>
+          </article>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+  <%= render "shared/support" %>
+  <dialog class="club-dialog" id="fitting">
+    <form method="dialog" data-turbo="false"><button aria-label="Закрыть" class="dialog-close">×</button></form>
+    <h2>Примерочная</h2>
+    <p>Сочетай любые стили. Примерка бесплатна и не меняет настройки.</p>
+    <div class="sample-felt" data-felt="<%= selected[:felt_style] %>">
+      <div class="sample-deck" data-deck="<%= selected[:deck_style] %>">
+        <span class="playing-card card-back">◆</span><span class="playing-card card-red">A<small>♥</small></span><span class="playing-card">K<small>♠</small></span>
+      </div>
+    </div>
+    <div class="fitting-options">
+      <% categories.each do |slot, title| %>
+        <label><%= title %>
+          <%= select_tag slot, options_for_select(CosmeticPurchase::CATALOG.values.select { |item| item.slot == slot }.map { |i| [i.name,i.sku] }, selected[slot]) %>
+        </label>
+      <% end %>
+    </div>
+  </dialog>
+</section>

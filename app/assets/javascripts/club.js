@@ -2,6 +2,36 @@
   if (window.mathPokerLoaded) return
   window.mathPokerLoaded = true
   const get = id => document.getElementById(id)
+  function previewKit(dialog) {
+    dialog.querySelector('.sample-felt').dataset.felt = get('felt_style').value
+    dialog.querySelector('.sample-deck').dataset.deck = get('deck_style').value
+  }
+  document.addEventListener('change', event => {
+    const fitting = event.target.closest('#fitting')
+    if (fitting) previewKit(fitting)
+  })
+  document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-open-dialog]')
+    if (button) {
+      const dialog = get(button.dataset.openDialog)
+      if (button.dataset.slot) {
+        get(button.dataset.slot).value = button.dataset.value
+        previewKit(dialog)
+      }
+      dialog.showModal()
+    }
+    if (event.target.id === 'copy-club') {
+      const input = get('club-address')
+      try {
+        await navigator.clipboard.writeText(input.value)
+        event.target.textContent = 'Ссылка скопирована'
+      } catch {
+        input.focus()
+        input.select()
+        event.target.textContent = 'Скопируйте выделенную ссылку'
+      }
+    }
+  })
   let audio, stop
   const enabled = () => localStorage.getItem('mpMute') !== '1'
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_040000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_050000) do
   create_table "admin_events", force: :cascade do |t|
     t.integer "actor_id", null: false
     t.string "description", null: false
@@ -28,6 +28,22 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_040000) do
     t.index ["daily_challenge_id"], name: "index_challenge_completions_on_daily_challenge_id"
     t.index ["user_id"], name: "index_challenge_completions_on_user_id"
     t.check_constraint "reward_chips > 0", name: "challenge_completions_reward_positive"
+  end
+
+  create_table "club_settings", force: :cascade do |t|
+    t.string "support_url", limit: 1024
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "cosmetic_purchases", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "sku", null: false
+    t.integer "price", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "sku"], name: "index_cosmetic_purchases_on_user_id_and_sku", unique: true
+    t.index ["user_id"], name: "index_cosmetic_purchases_on_user_id"
   end
 
   create_table "daily_challenges", force: :cascade do |t|
@@ -135,6 +151,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_040000) do
     t.integer "chip_balance", default: 0, null: false
     t.boolean "blocked", default: false, null: false
     t.boolean "club_admin", default: false, null: false
+    t.string "deck_style", default: "classic", null: false
+    t.string "felt_style", default: "emerald", null: false
     t.index "LOWER(email)", name: "index_users_on_LOWER_email", unique: true
     t.index ["club_admin"], name: "index_users_on_club_admin", unique: true, where: "club_admin = TRUE"
     t.check_constraint "chip_balance >= 0", name: "users_chip_balance_nonnegative"
@@ -142,6 +160,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_040000) do
 
   add_foreign_key "challenge_completions", "daily_challenges"
   add_foreign_key "challenge_completions", "users"
+  add_foreign_key "cosmetic_purchases", "users"
   add_foreign_key "friendships", "users", column: "recipient_id"
   add_foreign_key "friendships", "users", column: "sender_id"
   add_foreign_key "poker_hands", "poker_tables"

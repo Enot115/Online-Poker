@@ -55,6 +55,7 @@
       <%= link_to "Перейти к задаче", earn_chips_path, class: "button button-light button-wide" %>
     </section>
 
+    <%= render "shared/support" %>
     <section class="quick-profile">
       <div class="quick-profile-head"><div class="avatar avatar-green"><%= logged_in? ? current_user.name.first.upcase : "Г" %></div><div><h3><%= logged_in? ? current_user.name : "Гость" %></h3><p><%= logged_in? ? "Начинающий игрок" : "Профиль игрока" %></p></div></div>
       <div class="quick-stats"><div><strong><%= @table_visit_count %></strong><span>Посещений столов</span></div><div><strong><%= logged_in? ? current_user.chip_balance : "—" %></strong><span>Фишек</span></div></div>
