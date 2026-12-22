@@ -23,6 +23,7 @@
           <%= link_to "Лобби", root_path, class: (current_page?(root_path) ? "nav-item is-active" : "nav-item") %>
           <%= link_to "Заработать фишки", earn_chips_path, class: (current_page?(earn_chips_path) ? "nav-item is-active" : "nav-item") %>
           <% if logged_in? %>
+            <% if current_user.club_admin? %><%= link_to "Управление", admin_path, class: "nav-item" %><% end %>
             <%= turbo_stream_from current_user, :club %>
             <%= link_to club_path, class: "nav-item" do %>Друзья <span id="club-news"></span><% end %>
           <% end %>

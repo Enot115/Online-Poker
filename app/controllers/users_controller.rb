@@ -8,9 +8,7 @@ class UsersController < ApplicationController
     @user = User.new(user_params)
 
     if @user.save
-      reset_session
-      session[:user_id] = @user.id
-      redirect_to root_path, notice: "Аккаунт создан. Добро пожаловать!"
+      redirect_to sign_in_player(@user), notice: "Аккаунт создан. Добро пожаловать!"
     else
       render :new, status: :unprocessable_entity
     end

@@ -2,7 +2,7 @@
 
 <div class="screen-topline"><%= link_to "← Лобби", root_path, class: "back-link" %><span class="prototype-label"><span></span> ПРОФИЛЬ ИГРОКА</span></div>
 <section class="profile-hero">
-  <div class="profile-identity"><div class="profile-avatar"><%= logged_in? ? current_user.name.first.upcase : "Г" %><span></span></div><div><p class="eyebrow">ИГРОК<%= " · С #{current_user.created_at.strftime("%d.%m.%Y")}" if logged_in? %></p><h1><%= logged_in? ? current_user.name : "Гость" %></h1><p class="profile-email"><%= logged_in? ? current_user.email : "Войдите, чтобы сохранить прогресс" %></p></div></div>
+  <div class="profile-identity"><div class="profile-avatar"><%= logged_in? ? current_user.name.first.upcase : "Г" %><span></span></div><div><p class="eyebrow">ИГРОК<%= " №#{current_user.id}" if logged_in? %><%= " · С #{current_user.created_at.strftime("%d.%m.%Y")}" if logged_in? %></p><h1><%= logged_in? ? current_user.name : "Гость" %></h1><p class="profile-email"><%= logged_in? ? current_user.email : "Войдите, чтобы сохранить прогресс" %></p></div></div>
   <div class="level-block"><div class="level-label"><span>ИГРОВОЙ БАЛАНС</span><strong><%= logged_in? ? current_user.chip_balance : "—" %> <small>фишек</small></strong></div><span>Фишки можно использовать для входа за стол.</span></div>
 </section>
 

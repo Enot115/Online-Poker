@@ -9,6 +9,12 @@ class TableSeat < ApplicationRecord
   validates :stack, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :user_id, uniqueness: { conditions: -> { where(left_at: nil) } }, if: -> { left_at.nil? }
 
+  AFK_LIMIT = 2
+
+  def away?
+    missed_turns >= AFK_LIMIT
+  end
+
   GRACE = 2.minutes
   before_create { self.seen_at = Time.current }
 

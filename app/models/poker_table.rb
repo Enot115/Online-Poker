@@ -25,17 +25,30 @@ class PokerTable < ApplicationRecord
   validate :big_blind_is_at_least_small_blind
   validate :buy_in_covers_big_blind
 
-  def join!(user)
+  class InvalidBuyIn < StandardError; end
+  TIMES = [10, 15, 20, 30, 45, 60].freeze
+  BLINDS = [10, 20, 50, 100, 200].freeze
+  validates :turn_seconds, inclusion: { in: TIMES }
+  validates :max_buy_in, numericality: { only_integer: true, greater_than_or_equal_to: :buy_in, less_than_or_equal_to: 1_000_000 }, allow_nil: true
+
+  def link_purpose
+    "club-invite-#{link_version}"
+  end
+
+  def join!(user, amount: nil)
     with_lock do
       raise ActiveRecord::RecordNotFound, "Table is not active" unless active?
       # Competing joins lock different tables but share the same user row.
       user.lock!
+      raise ActiveRecord::RecordNotFound if user.blocked?
+      amount ||= buy_in
+      raise InvalidBuyIn unless amount.is_a?(Integer) && amount.between?(buy_in, max_buy_in || buy_in)
       raise AlreadySeatedError if TableSeat.active.exists?(user_id: user.id)
       raise TableFullError, "Table is full" if table_seats.active.count >= max_players
 
       transaction do
-        user.debit_chips!(buy_in)
-        table_seats.create!(user:, stack: buy_in).tap { record!("join", "#{user.name} занял место") }
+        user.debit_chips!(amount)
+        table_seats.create!(user:, stack: amount).tap { record!("join", "#{user.name} занял место") }
       end
     end
   end

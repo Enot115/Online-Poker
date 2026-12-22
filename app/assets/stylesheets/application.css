@@ -1281,3 +1281,114 @@ h1 span { color: var(--green); }
 .room-grid .poker-table:has(.seat-bottom-right) .seat-you .seat-pop {
   left:50%; top:4%; transform:translate(-50%,-100%);
 }
+
+/* Private rooms and club management */
+.club-tools,.away-note,.join-panel,.admin-page .rail-panel {
+  background:#f7f2e7; color:#173d32; border:1px solid #d5c697; border-radius:16px;
+  padding:clamp(12px,2vw,24px); margin:14px 0; overflow-wrap:anywhere;
+}
+.club-tools summary {font-weight:800;cursor:pointer}
+.join-panel {max-width:570px;margin:6vh auto}
+.join-panel h1,.admin-page .rail-panel h2 {color:#14392b}
+.club-tools p,.join-panel p,.admin-page .rail-panel p,.room-rules small {font-size:14px;line-height:1.55;color:#476053}
+.club-tools p,.join-panel p {margin:14px 0}
+.club-grid form.room-rules,.room-rules {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;align-items:end}
+.room-rules label {display:grid;gap:6px;min-width:0;font-size:13px;font-weight:700}
+.room-rules small {grid-column:1/-1}
+.club-tools input:not([type=submit]),.club-tools select,.entry-form input[type=number],.admin-page input:not([type=submit]){
+  min-width:0;max-width:100%;border:1px solid #c1ccbe;border-radius:10px;padding:11px;background:white;color:#153a2c;font-size:16px;
+}
+.room-rules label :is(input,select) {width:100%}
+.share-line,.admin-page nav,.admin-page article,.admin-page form,.entry-form,.away-note {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.share-line input {flex:1 1 190px}
+.entry-form input[type=number],.admin-page input[type=number] {width:122px}
+.admin-page {max-width:1080px;margin:auto}
+.admin-page nav {margin:20px 0;color:#ffe4a3}
+.admin-page article {padding:15px 0;border-top:1px solid #d9d4c5}
+.admin-page article>div {flex:1 1 210px;min-width:0}
+.admin-page small {display:block;margin-top:4px;color:#527161}
+.admin-page h2,.admin-page .rail-panel p {margin-bottom:14px}
+.admin-page .rail-panel form {margin:6px 0}
+.away-note {font-size:14px;justify-content:space-between}
+.afk-tag {position:absolute;left:1px;top:-10px;padding:2px 6px;background:#ffe19a;color:#533d1f;border-radius:7px;font-size:11px;font-weight:900}
+.room-grid .table-seat>span:not(.table-effect,.dealer-disc) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip-piles {display:flex;align-items:end;gap:1px;height:17px;pointer-events:none}
+.chip-column {display:flex;flex-direction:column-reverse;--clay:#d64736;--rim:#7b2519}
+.chip-column.tone-1 {--clay:#26937c;--rim:#0b4e43}
+.chip-column.tone-2 {--clay:#eab64d;--rim:#885411}
+.chip-column i {width:15px;height:6px;margin-top:-4px;border-radius:50%;background:repeating-linear-gradient(90deg,var(--clay) 0 3px,#ffedd0 3px 5px);box-shadow:0 1px 0 var(--rim),0 2px 2px #091e22}
+.chip-column i:last-child {border:1px dashed white;background:radial-gradient(ellipse,var(--clay) 36%,#fff5ce 40% 49%,var(--clay) 54%)}
+.room-grid .seat-you .chip-piles,.room-grid .seat-observer .chip-piles {position:absolute;top:-21px}
+.room-grid :is(.seat-bottom-left,.seat-bottom-right) .chip-piles {position:absolute;top:-18px}
+.room-grid .seat-top .chip-piles,.room-grid .seat-left .chip-piles,.room-grid .seat-right .chip-piles {position:absolute;bottom:-19px}
+@media (max-width:820px) {
+  .club-shell .page-shell:has(.room-grid) {padding:8px max(10px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-right))}
+  .room-grid {display:flex;flex-direction:column;gap:12px;margin-top:8px}
+  .room-grid .room-log {order:4}
+  .room-grid .game-rail {display:grid;order:5;gap:12px}
+  .room-grid .table-page-stats {gap:4px;margin:0;flex-wrap:wrap}
+  .room-grid .table-page-stats span {font-size:11px}
+  .room-grid .table-page-stats strong {font-size:13px}
+  .room-grid .rebuy-box {margin:0;padding:9px 12px}
+  .room-grid .game-actions .button,.room-grid .observer-prompt .button,.room-grid .raise-form input,.room-grid .table-reactions button {min-height:44px}
+  .room-grid .raise-form input {font-size:16px;min-width:0}
+  .room-grid .game-actions {gap:7px}
+  .room-grid .game-actions form {flex:1 1 95px;min-width:0}
+  .room-grid .game-actions form.raise-form {flex-basis:100%}
+  .room-grid .game-actions .button {padding:7px 8px;white-space:normal;line-height:1.15}
+  .room-grid .turn-banner {margin-top:5px;padding:6px 9px}
+  .room-grid .turn-banner strong,.room-grid .turn-banner small {font-size:12px}
+  .room-grid .pot-display {top:34%}
+  .room-grid .table-combo {top:68%}
+  .room-grid .table-seat {max-width:130px}
+  .room-grid .dealer-disc {z-index:2}
+  .room-grid .table-seat .dealer-disc {right:0;width:18px;height:18px;font-size:11px}
+  .room-grid .seat-left,.room-grid .seat-bottom-left {left:-2%}
+  .room-grid .seat-right,.room-grid .seat-bottom-right {right:-2%}
+  .room-grid .hole-cards {gap:3px}
+  .room-grid .hole-cards .playing-card {width:clamp(25px,8vw,33px);height:42px}
+  .room-grid .seat-you .playing-card {height:45px}
+  .room-grid .chip-piles {scale:.88}
+  .room-grid .table-seat b {font-size:12px}
+  .club-grid .rail-panel {min-width:0;padding:15px}
+  .room-settings .button,.club-tools .button,.admin-page .button {min-height:42px}
+  .admin-page article form {max-width:100%}
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:560px) and (max-width:1100px) {
+  .room-grid {display:flex;flex-direction:column;gap:10px}
+  .room-grid .game-layout,#game-view,#room-state {display:contents}
+  .room-grid .game-column {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(200px,1fr);align-content:start;align-items:center;gap:7px 13px}
+  .room-grid .game-column>* {grid-column:2;min-width:0;margin:0}
+  .room-grid .game-column>.poker-table-wrap {grid-column:1;grid-row:1/12;padding:25px 10px}
+  .room-grid .poker-table {min-height:clamp(298px,calc(100dvh - 60px),416px);border-radius:100px;border-width:6px}
+  .room-grid .table-seat {padding:3px;width:30%;font-size:11px;gap:1px}
+  .room-grid .seat-top,.room-grid .seat-left,.room-grid .seat-right {top:-18px}
+  .room-grid .seat-you,.room-grid .seat-bottom-left,.room-grid .seat-bottom-right,.room-grid .seat-observer {bottom:-18px}
+  .room-grid .seat-left,.room-grid .seat-bottom-left {left:-1%}
+  .room-grid .seat-right,.room-grid .seat-bottom-right {right:-1%}
+  .room-grid .hole-cards .playing-card {width:25px;height:34px;font-size:12px;padding:2px}
+  .room-grid .community-cards .playing-card {width:35px;height:46px;font-size:16px;padding:3px}
+  .room-grid .community-cards .playing-card small {font-size:16px}
+  .room-grid .pot-display {top:34%}
+  .room-grid .pot-display strong {font-size:16px}
+  .room-grid .table-combo {top:67%;font-size:11px;padding:2px 7px}
+  .room-grid .table-reactions {gap:1px}
+  .room-grid .table-reactions button {width:36px;min-height:36px}
+  .room-grid .turn-banner {padding:5px;gap:6px}
+  .room-grid .game-actions {gap:5px}
+  .room-grid .game-actions form {flex-basis:87px}
+  .room-grid .game-actions .button {padding:5px;min-height:40px;font-size:13px;white-space:normal}
+  .room-grid .game-rail,.room-grid .room-log {order:5;display:grid;grid-template-columns:1fr 1fr}
+  .room-grid .chip-piles {scale:.72}
+}
+@media (min-width:761px) and (max-width:1180px) {
+  .app-header {position:relative;height:auto}
+  .header-inner {padding:0 18px;flex-wrap:wrap;gap:0}
+  .header-inner .brand {height:52px}
+  .primary-nav {order:3;flex:0 0 100%;height:40px;justify-content:space-between;overflow:auto;gap:14px}
+}
+@media (max-width:1100px) {
+  .room-grid .action-stub-note {font-size:13px;line-height:1.35}
+  .room-grid .table-seat>span:not(.table-effect,.dealer-disc) {max-width:100%}
+  .room-grid .table-seat:has(.dealer-disc)>span:not(.table-effect,.dealer-disc) {max-width:calc(100% - 25px)}
+}

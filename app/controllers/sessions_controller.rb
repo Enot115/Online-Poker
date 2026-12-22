@@ -7,9 +7,8 @@ class SessionsController < ApplicationController
     user = User.find_by(email: params[:email].to_s.strip.downcase)
 
     if user&.authenticate(params[:password])
-      reset_session
-      session[:user_id] = user.id
-      redirect_to root_path, notice: "Вы вошли в аккаунт."
+      return redirect_to login_path, alert: "Аккаунт заблокирован." if user.blocked?
+      redirect_to sign_in_player(user), notice: "Вы вошли в аккаунт."
     else
       flash.now[:alert] = "Неверный email или пароль."
       render :new, status: :unprocessable_entity

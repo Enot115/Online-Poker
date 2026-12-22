@@ -10,7 +10,14 @@ class ApplicationController < ActionController::Base
   end
 
   def current_user
-    @current_user ||= User.find_by(id: session[:user_id])
+    @current_user ||= User.find_by(id: session[:user_id], blocked: false)
+  end
+
+  def sign_in_player(user)
+    link = session[:pending_room]
+    reset_session
+    session[:user_id] = user.id
+    link ? room_link_path(link["id"], link["token"]) : root_path
   end
 
   def logged_in?

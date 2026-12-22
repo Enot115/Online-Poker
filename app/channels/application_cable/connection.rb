@@ -8,7 +8,7 @@ module ApplicationCable
 
     def connect
       session = cookies.encrypted["_online_poker_session"]
-      self.current_user = User.find_by(id: session&.[]("user_id"))
+      self.current_user = User.find_by(id: session&.[]("user_id"), blocked: false)
       @presence_connection_id = SecureRandom.uuid if current_user
       OnlinePresence.connect(user_id: current_user.id, connection_id: presence_connection_id) if current_user
       @presence_announced = false

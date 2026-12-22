@@ -1,1 +1,1 @@
-Rails.application.config.filter_parameters += %i[password password_confirmation]
+Rails.application.config.filter_parameters += %i[password password_confirmation token]

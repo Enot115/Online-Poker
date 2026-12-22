@@ -178,17 +178,62 @@
     audio ||= new AudioContext()
     if (audio.state === 'suspended') audio.resume().catch(() => {})
   }
+  // Short filtered noise bursts model paper and felt. Paired, inharmonic
+  // resonances make the impact of a chip different from a knock on wood.
+  let noise, output
   function play(kind, delay = 0) {
-    if (!enabled() || audio?.state !== 'running') return
-    const hz = {rebuy:795,join:660,leave:260,deal:550,fold:185,check:380,call:500,raise:730,all_in:880,win:1050}[kind] || 420
-    const osc = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime + delay
-    osc.type = 'triangle'
-    osc.frequency.value = hz
-    gain.gain.setValueAtTime(.09,start)
-    gain.gain.exponentialRampToValueAtTime(.0001,start+.23)
-    osc.connect(gain).connect(audio.destination)
-    osc.start(start)
-    osc.stop(start+.25)
+    if (!enabled() || audio?.state !== 'running' || document.hidden) return
+    if (!output) {
+      output = audio.createGain()
+      output.connect(audio.destination)
+      noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * .4), audio.sampleRate)
+      const samples = noise.getChannelData(0)
+      for (let i=0;i<samples.length;i++) samples[i] = Math.random()*2-1
+    }
+    const start = audio.currentTime + delay
+    function hit(time, freq, duration, level, paper=false) {
+      const gain = audio.createGain(), end = time + duration
+      gain.gain.setValueAtTime(.0001,time)
+      gain.gain.linearRampToValueAtTime(level,time+Math.min(.005,duration*.15))
+      gain.gain.exponentialRampToValueAtTime(.0001,end)
+      gain.connect(output)
+      const source = paper ? audio.createBufferSource() : audio.createOscillator()
+      if (paper) {
+        const filter = audio.createBiquadFilter()
+        filter.type = 'bandpass'
+        filter.frequency.setValueAtTime(freq,time)
+        filter.frequency.exponentialRampToValueAtTime(freq*.45,end)
+        filter.Q.value = .8
+        source.buffer = noise
+        source.connect(filter).connect(gain)
+      } else {
+        source.frequency.setValueAtTime(freq,time)
+        source.frequency.exponentialRampToValueAtTime(freq*.85,end)
+        source.connect(gain)
+      }
+      source.start(time)
+      source.stop(end)
+    }
+    if (['deal','fold','board'].includes(kind)) {
+      const count = kind==='deal' ? 8 : kind==='board' ? 2 : 1
+      for (let i=0;i<count;i++) {
+        const t=start+i*.052
+        hit(t,2300+Math.random()*1800,kind==='fold'?.32:.13,.19,true)
+        hit(t+.032,260,.055,.054)
+      }
+    } else if (['call','raise','rebuy','all_in','win'].includes(kind)) {
+      const count = {call:3,raise:5,rebuy:4,all_in:10,win:12}[kind]
+      for (let i=0;i<count;i++) {
+        const t=start+i*.037+Math.random()*.018, f=1350+Math.random()*700
+        hit(t,4800,.039,.14,true)
+        hit(t,f,.065,.037)
+        hit(t,f*1.72,.048,.021)
+      }
+    } else {
+      hit(start,760,.076,.14,true)
+      hit(start,175,.12,.11)
+      if (kind==='check') hit(start+.083,205,.1,.09)
+    }
   }
   document.addEventListener('pointerdown',unlock)
   document.addEventListener('keydown',unlock)
@@ -210,6 +255,19 @@
     }
     let cleanupMotion
     if (room) {
+      const copy = get('copy-room')
+      if (copy) copy.onclick = async () => {
+        const input = get('share-url')
+        try {
+          await navigator.clipboard.writeText(input.value)
+          copy.textContent = 'Скопировано'
+          setTimeout(()=>copy.textContent='Копировать',2000)
+        } catch {
+          input.focus()
+          input.select()
+          notify('Ссылка выделена. Скопируйте её вручную.')
+        }
+      }
       const toggleMotion = get('motion-toggle')
       const updateMotion = () => {
         room.classList.toggle('no-motion', !motion())
@@ -241,7 +299,7 @@
       animateCards(null, get('game-view'))
       const label = () => toggle.textContent = enabled() ? '♫ Звук вкл.' : 'Звук выкл.'
       label()
-      toggle.onclick = () => {localStorage.setItem('mpMute',enabled()?'1':'0');label();unlock();play('check')}
+      toggle.onclick = () => {localStorage.setItem('mpMute',enabled()?'1':'0');label();unlock();if (output) output.gain.value=enabled()?1:0;play('check')}
       get('chat-log').scrollTop = get('chat-log').scrollHeight
       announce()
       chat.onsubmit = async ev => {
@@ -344,7 +402,14 @@
           }
           const getHeaderBalance = () => document.querySelector('.header-balance strong')
           const oldBalance = Number(getHeaderBalance()?.textContent)
+          const entry = old.querySelector('.entry-form input[type=number]')
+          const updated = next.querySelector('.entry-form input[type=number]')
+          if (entry && updated && entry.min===updated.min && entry.max===updated.max) updated.value=entry.value
+          const board = '.community-cards .playing-card:not(.card-back)'
+          if (next.querySelectorAll(board).length > old.querySelectorAll(board).length) play('board')
+          const typingBuyIn = entry && document.activeElement===entry
           old.replaceWith(next)
+          if (typingBuyIn) updated?.focus({preventScroll:true})
           tickTurn()
           animateCards(old.querySelector('#game-view'), get('game-view'))
           if (focused) replacement.querySelector('#amount')?.focus({preventScroll:true})

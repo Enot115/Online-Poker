@@ -10,7 +10,14 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_040000) do
+  create_table "admin_events", force: :cascade do |t|
+    t.integer "actor_id", null: false
+    t.string "description", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
   create_table "challenge_completions", force: :cascade do |t|
     t.integer "daily_challenge_id", null: false
     t.integer "user_id", null: false
@@ -33,9 +40,21 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
     t.datetime "updated_at", null: false
     t.integer "hour"
     t.integer "tier", default: 0, null: false
-    t.index ["active_on", "hour", "tier"], unique: true
+    t.index ["active_on", "hour", "tier"], name: "index_daily_challenges_on_active_on_and_hour_and_tier", unique: true
     t.check_constraint "hour IS NULL OR (hour >= 0 AND hour < 24)", name: "daily_challenges_hour_valid"
     t.check_constraint "reward_chips > 0", name: "daily_challenges_reward_positive"
+  end
+
+  create_table "friendships", force: :cascade do |t|
+    t.integer "sender_id", null: false
+    t.integer "recipient_id", null: false
+    t.boolean "accepted", default: false, null: false
+    t.string "pair", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["pair"], name: "index_friendships_on_pair", unique: true
+    t.index ["recipient_id"], name: "index_friendships_on_recipient_id"
+    t.index ["sender_id"], name: "index_friendships_on_sender_id"
   end
 
   create_table "poker_hands", force: :cascade do |t|
@@ -50,7 +69,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
 
   create_table "poker_tables", force: :cascade do |t|
     t.integer "owner_id"
-    t.index ["owner_id"]
     t.string "name", null: false
     t.integer "small_blind", null: false
     t.integer "big_blind", null: false
@@ -59,10 +77,33 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "turn_seconds", default: 20, null: false
+    t.integer "max_buy_in"
+    t.integer "link_version", default: 0, null: false
+    t.index ["owner_id"], name: "index_poker_tables_on_owner_id"
     t.check_constraint "big_blind >= small_blind", name: "poker_tables_blinds_valid"
     t.check_constraint "buy_in >= big_blind", name: "poker_tables_buy_in_valid"
     t.check_constraint "max_players > 0", name: "poker_tables_capacity_positive"
     t.check_constraint "small_blind > 0", name: "poker_tables_small_blind_positive"
+  end
+
+  create_table "table_events", force: :cascade do |t|
+    t.integer "poker_table_id", null: false
+    t.string "kind", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["poker_table_id"], name: "index_table_events_on_poker_table_id"
+  end
+
+  create_table "table_invites", force: :cascade do |t|
+    t.integer "poker_table_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["poker_table_id"], name: "index_table_invites_on_poker_table_id"
+    t.index ["user_id", "poker_table_id"], name: "index_table_invites_on_user_id_and_poker_table_id", unique: true
+    t.index ["user_id"], name: "index_table_invites_on_user_id"
   end
 
   create_table "table_seats", force: :cascade do |t|
@@ -71,16 +112,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
     t.integer "stack", null: false
     t.integer "pending_rebuy", default: 0, null: false
     t.integer "rebuy_version", default: 0, null: false
-    t.check_constraint "pending_rebuy >= 0 AND (left_at IS NULL OR pending_rebuy = 0)", name: "valid_pending_rebuy"
     t.datetime "left_at"
-    t.datetime "seen_at", null: false, default: -> { "CURRENT_TIMESTAMP" }
-    t.index ["user_id"], unique: true, where: "left_at IS NULL", name: "one_active_seat_per_user"
-    t.index ["seen_at"], where: "left_at IS NULL", name: "active_seat_expiry"
+    t.datetime "seen_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "missed_turns", default: 0, null: false
     t.index ["poker_table_id", "user_id"], name: "index_active_table_seats_on_table_and_user", unique: true, where: "left_at IS NULL"
     t.index ["poker_table_id"], name: "index_table_seats_on_poker_table_id"
+    t.index ["seen_at"], name: "active_seat_expiry", where: "left_at IS NULL"
     t.index ["user_id"], name: "index_table_seats_on_user_id"
+    t.index ["user_id"], name: "one_active_seat_per_user", unique: true, where: "left_at IS NULL"
+    t.check_constraint "pending_rebuy >= 0 AND (left_at IS NULL OR pending_rebuy = 0)", name: "valid_pending_rebuy"
     t.check_constraint "stack >= 0", name: "table_seats_stack_nonnegative"
   end
 
@@ -91,33 +133,22 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "chip_balance", default: 0, null: false
+    t.boolean "blocked", default: false, null: false
+    t.boolean "club_admin", default: false, null: false
     t.index "LOWER(email)", name: "index_users_on_LOWER_email", unique: true
+    t.index ["club_admin"], name: "index_users_on_club_admin", unique: true, where: "club_admin = TRUE"
     t.check_constraint "chip_balance >= 0", name: "users_chip_balance_nonnegative"
   end
 
-  add_foreign_key "poker_tables", "users", column: "owner_id"
-  create_table :friendships do |t|
-      t.references :sender, null: false, foreign_key: { to_table: :users }
-      t.references :recipient, null: false, foreign_key: { to_table: :users }
-      t.boolean :accepted, null: false, default: false
-      t.string :pair, null: false, index: { unique: true }
-      t.timestamps
-    end
-  create_table :table_invites do |t|
-      t.references :poker_table, null: false, foreign_key: true
-      t.references :user, null: false, foreign_key: true
-      t.index [:user_id, :poker_table_id], unique: true
-      t.timestamps
-    end
-  create_table :table_events do |t|
-      t.references :poker_table, null: false, foreign_key: true
-      t.string :kind, null: false
-      t.text :body, null: false
-      t.timestamps
-    end
   add_foreign_key "challenge_completions", "daily_challenges"
   add_foreign_key "challenge_completions", "users"
+  add_foreign_key "friendships", "users", column: "recipient_id"
+  add_foreign_key "friendships", "users", column: "sender_id"
   add_foreign_key "poker_hands", "poker_tables"
+  add_foreign_key "poker_tables", "users", column: "owner_id"
+  add_foreign_key "table_events", "poker_tables"
+  add_foreign_key "table_invites", "poker_tables"
+  add_foreign_key "table_invites", "users"
   add_foreign_key "table_seats", "poker_tables"
   add_foreign_key "table_seats", "users"
 end

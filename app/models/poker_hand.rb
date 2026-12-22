@@ -4,7 +4,9 @@ class PokerHand < ApplicationRecord
   scope :active, -> { where(finished_at: nil) }
 
   INTERMISSION = 5.seconds
-  TURN_LIMIT = 20.seconds
+  def turn_limit
+    state.fetch("turn_seconds", 20).seconds
+  end
 
   # A departure can modify the hand without changing whose turn it is.
   before_save do
@@ -13,9 +15,9 @@ class PokerHand < ApplicationRecord
     elsif state["current_player_id"]
       previous = state_in_database || {}
       if previous.values_at("street", "current_player_id") != state.values_at("street", "current_player_id")
-        state["turn_deadline"] = TURN_LIMIT.from_now.to_f
+        state["turn_deadline"] = turn_limit.from_now.to_f
       else
-        state["turn_deadline"] ||= (updated_at || Time.current).since(TURN_LIMIT).to_f
+        state["turn_deadline"] ||= (updated_at || Time.current).since(turn_limit).to_f
       end
     end
   end
@@ -27,7 +29,7 @@ class PokerHand < ApplicationRecord
   end
 
   def turn_deadline
-    state["turn_deadline"] || (updated_at + TURN_LIMIT).to_f
+    state["turn_deadline"] || (updated_at + turn_limit).to_f
   end
 
   def turn_expired?
@@ -55,10 +57,11 @@ class PokerHand < ApplicationRecord
     table.with_lock do
       active_hand = table.poker_hands.active.first
       return active_hand if active_hand
-      seats = table.table_seats.active.includes(:user).order(:created_at, :id).to_a
+      seats = table.table_seats.active.where(missed_turns: ...TableSeat::AFK_LIMIT).includes(:user).order(:created_at, :id).to_a
       return unless seats.count { |seat| seat.stack.positive? } >= 2
       previous_state = table.poker_hands.order(id: :desc).first&.state
       state = TexasHoldem.new(table:, seats:, previous_state:).start
+      state["turn_seconds"] = table.turn_seconds
       hand = create!(poker_table: table, state:, finished_at: (Time.current if state["finished"]))
       hand.settle_seats!
       table.record!("deal", state["action_text"] || state["last_action"])
@@ -79,11 +82,15 @@ class PokerHand < ApplicationRecord
     state
   end
 
-  def store_result!(result, move: nil)
+  def store_result!(result, move: nil, timeout: false)
     # A browser can receive several moves in one update. Keep only public
     # action data, keyed by seat and sequence, never by display name.
     if move
       actor = result["players"].find { |p| p["user_id"] == state["current_player_id"] }
+      seat = TableSeat.lock.find(actor["seat_id"])
+      missed = timeout ? seat.missed_turns + 1 : 0
+      seat.update!(missed_turns: missed) unless missed == seat.missed_turns
+      poker_table.record!("away", "#{actor['name']} · AFK со следующей раздачи") if missed == TableSeat::AFK_LIMIT
       result["move_number"] = state.fetch("move_number", 0) + 1
       label = actor["all_in"] ? "all_in" : move.to_s
       result["moves"] = (state.fetch("moves", []) + [[result["move_number"], actor["seat_id"], label]]).last(12)
@@ -120,7 +127,7 @@ class PokerHand < ApplicationRecord
     result = TexasHoldem.new(table: poker_table, seats: []).act(state:, user_id: player["user_id"], action:)
     message = "Время вышло · #{result.fetch('action_text')}"
     result["last_action"] = message unless result["finished"]
-    store_result!(result, move: action)
+    store_result!(result, move: action, timeout: true)
     poker_table.record!(action, message)
   end
 end

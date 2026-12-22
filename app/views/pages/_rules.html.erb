@@ -1,0 +1,10 @@
+<%= form_with url: room ? room_settings_path(room) : create_room_path, method: room ? :patch : :post, class: "room-rules" do |f| %>
+  <% unless room %><label>Название<%= f.text_field :name, maxlength: 40, required: true, placeholder: "Вечер пятницы" %></label><% end %>
+  <label>Мест<%= f.select :places, (2..6).to_a, selected: room&.max_players || 6 %></label>
+  <label>Блайнды<%= f.select :blind, PokerTable::BLINDS.map { |n| ["#{n/2} / #{n}", n] }, selected: room&.big_blind || 20 %></label>
+  <label>На ход<%= f.select :turn_seconds, PokerTable::TIMES.map { |n| ["#{n} с",n] }, selected: room&.turn_seconds || 20 %></label>
+  <label>Вход от<%= f.number_field :buy_in, min: 10, max: 1_000_000, value: room&.buy_in, placeholder: "10 блайндов" %></label>
+  <label>Вход до<%= f.number_field :max_buy_in, min: 10, max: 1_000_000, value: room&.max_buy_in, placeholder: "Равен входу от" %></label>
+  <%= f.submit room ? "Сохранить" : "Создать стол", class: "button" %>
+  <small>Минимум — от одного большого блайнда. Оставьте оба поля пустыми для фиксированного входа в 10 больших блайндов.</small>
+<% end %>

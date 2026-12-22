@@ -1,0 +1,12 @@
+<section class="rail-panel join-panel">
+  <p class="eyebrow">ПРИГЛАШЕНИЕ ОТ <%= @room.owner.name %></p>
+  <h1><%= @room.name %></h1>
+  <p>Блайнды <%= @room.small_blind %> / <%= @room.big_blind %> · На ход <%= @room.turn_seconds %> с</p>
+  <p>Вход за стол — <%= [@room.buy_in, @room.max_buy_in].compact.uniq.join("–") %> фишек. Фишки спишутся, когда вы займёте место.</p>
+  <% if logged_in? %>
+    <%= button_to "Принять приглашение", room_link_path(@room, params[:token]), class: "button" %>
+  <% else %>
+    <%= link_to "Войти", login_path, class: "button" %>
+    <%= link_to "Регистрация", registration_path, class: "button button-quiet" %>
+  <% end %>
+</section>

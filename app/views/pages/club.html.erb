@@ -28,13 +28,8 @@
   <% if rooms.empty? %><p>Пока нет приглашений</p><% end %>
   <% rooms.each do |room| %><p><%= room.owner.name %> · <%= link_to room.name, table_path(room), class: "button" %></p><% end %>
   <h2>Создать закрытый стол</h2>
-  <p>Войти сможете только вы и приглашённые друзья. Вход стоит 10 больших блайндов.</p>
-  <%= form_with url: create_room_path do |f| %>
-    <%= f.text_field :name, placeholder: "Название стола", maxlength: 40, size: 18, required: true %>
-    <%= f.select :places, (2..6).map { |n| ["Мест · #{n}", n] }, selected: 6 %>
-    <%= f.select :blind, [10,20,50,100].map { |n| ["#{n/2} / #{n} · вход #{n*10}", n] }, selected: 20 %>
-    <%= f.submit "Создать стол", class: "button" %>
-  <% end %>
+  <p>Приглашайте друзей по имени или ссылке. Изменить правила можно, пока за столом нет игроков.</p>
+  <%= render "pages/rules", room: nil %>
   <% @owned.each do |room| %>
     <p><%= link_to room.name, table_path(room), class: "button" %></p>
     <%= button_to "Закрыть пустой стол", close_room_path(room), class: "button button-quiet" %>

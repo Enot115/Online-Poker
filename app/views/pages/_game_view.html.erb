@@ -42,6 +42,15 @@
               <div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div>
               <span><%= seat.user.name %><%= " (вы)" if seat.user_id == current_user&.id %></span>
               <b><span class="stack-value"><%= stack %></span><%= " · ALL-IN" if player && player["all_in"] && !state["finished"] %> <i>◈</i></b>
+              <% if stack.positive? %>
+                <% chips = (1 + 3 * Math.log2(1 + stack.fdiv(table.big_blind))).floor.clamp(1, 21) %>
+                <div class="chip-piles" aria-hidden="true">
+                  <% chips.times.each_slice(7).with_index do |pile, column| %>
+                    <div class="chip-column tone-<%= column %>"><% pile.size.times do %><i></i><% end %></div>
+                  <% end %>
+                </div>
+              <% end %>
+              <% if seat.away? %><small class="afk-tag">AFK</small><% end %>
               <% if player %>
                 <div class="hole-cards" data-seat-id="<%= seat.id %>">
                   <% if show_cards %>
@@ -68,11 +77,16 @@
       <% end %>
       <% if hand&.state&.dig("last_action") %>
         <div class="turn-banner"><% if current_player %>
-            <% remaining = (hand.turn_deadline - Time.current.to_f).clamp(0, PokerHand::TURN_LIMIT.to_i) %>
-            <span id="turn-clock" role="timer" aria-label="Осталось времени на ход" data-ms="<%= (remaining * 1000).ceil %>" data-limit="<%= PokerHand::TURN_LIMIT.to_i * 1000 %>" title="Когда время выйдет, автоматически сработает чек или пас, если нужно уравнять ставку."><%= remaining.ceil %> с</span>
+            <% remaining = (hand.turn_deadline - Time.current.to_f).clamp(0, hand.turn_limit.to_i) %>
+            <span id="turn-clock" role="timer" aria-label="Осталось времени на ход" data-ms="<%= (remaining * 1000).ceil %>" data-limit="<%= hand.turn_limit.to_i * 1000 %>" title="Когда время выйдет, автоматически сработает чек или пас, если нужно уравнять ставку."><%= remaining.ceil %> с</span>
           <% end %><strong><%= current_player && current_player["user_id"] == current_user&.id ? "Ваш ход" : current_player ? "Ход: #{current_player['name']}" : "Итог раздачи" %></strong><span><%= state["last_action"] %></span><small><%= state["pot"] %> ◈ в банке</small></div>
       <% end %>
 
+      <% if current_seat&.away? %>
+        <div class="away-note">Вы пропустили два хода. Следующие раздачи на паузе для вас.
+          <%= button_to "Я здесь", resume_table_path(table), params: {seat_id: current_seat.id}, class: "button button-small" %>
+        </div>
+      <% end %>
       <% if current_seat && hand&.finished_at.nil? && current_hand_player %>
         <% if state["current_player_id"] == current_user.id %>
           <div class="game-actions">
@@ -101,7 +115,7 @@
       <% elsif current_seat && hand&.finished_at %>
         <div class="hand-result"><strong><%= state.fetch("winner_hands", []).map { |winner| "#{winner['name']}: #{winner['hand']}" }.join(" · ") %></strong></div>
         <div class="game-actions">
-          <% if seats.count { |seat| seat.stack.positive? } >= 2 %>
+          <% if seats.count { |seat| !seat.away? && seat.stack.positive? } >= 2 %>
             <% delay = [(hand.finished_at + PokerHand::INTERMISSION - Time.current) * 1000, 0].max.ceil %>
             <strong id="next-deal" role="status" style="align-self:center;color:#28583b" data-delay="<%= delay %>" data-hand="<%= hand.id %>" data-url="<%= next_hand_path(table) %>">Следующая раздача через <%= (delay / 1000.0).ceil %> с</strong>
             <noscript><%= button_to "Следующая раздача", next_hand_path(table), method: :post, class: "button" %></noscript>
@@ -119,7 +133,7 @@
         <%= button_to "Покинуть стол и вернуть фишки", leave_table_path(table), params: { seat_id: current_seat.id }, method: :delete, class: "button button-quiet button-wide" %>
       <% elsif logged_in? %>
         <div class="observer-prompt">
-          <p>Бай-ин: <strong><%= table.buy_in %> фишек</strong>.</p>
+          <p>Бай-ин: <strong><%= [table.buy_in, table.max_buy_in].compact.uniq.join("–") %> фишек</strong>.</p>
           <div>
             <% if @occupied %>
               <span>Вы уже играете за столом «<%= @occupied.poker_table.name %>». Для перехода сначала покиньте его.</span>
@@ -129,7 +143,13 @@
             <% elsif current_user.chip_balance < table.buy_in %><%= link_to "Заработать фишки", earn_chips_path, class: "button button-small" %>
             <% else %>
               <% if hand && !hand.finished_at %><span>Вы получите карты со следующей раздачи.</span><% end %>
-              <%= button_to "Занять место", join_table_path(table), method: :post, class: "button button-small" %><% end %>
+              <%= form_with url: join_table_path(table), class: "entry-form" do |f| %>
+                <% if table.max_buy_in && table.max_buy_in > table.buy_in %>
+                  <%= f.number_field :amount, min: table.buy_in, max: [table.max_buy_in, current_user.chip_balance].min, value: table.buy_in, required: true, aria: {label: "Бай-ин"} %>
+                <% end %>
+                <%= f.submit "Занять место", class: "button button-small" %>
+              <% end %>
+            <% end %>
           </div>
         </div>
       <% else %>
@@ -141,7 +161,7 @@
       <section class="rail-panel players-panel">
         <div class="panel-heading"><h2>За столом</h2><span><%= seats.size %> / <%= table.max_players %></span></div>
         <% if seats.any? %>
-          <% seats.each do |seat| %><div class="player-line <%= "player-line-you" if seat.user_id == current_user&.id %>"><div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div><span><%= seat.user.name %><small><%= seat.user_id == current_user&.id ? "Ваше место" : (players.find { |player| player["seat_id"] == seat.id }&.dig("folded") ? "Пас" : "В игре") %></small></span><b><%= seat.stack %></b></div><% end %>
+          <% seats.each do |seat| %><div class="player-line <%= "player-line-you" if seat.user_id == current_user&.id %>"><div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div><span><%= seat.user.name %><small><%= seat.away? ? "AFK" : seat.user_id == current_user&.id ? "Ваше место" : (players.find { |player| player["seat_id"] == seat.id }&.dig("folded") ? "Пас" : "В игре") %></small></span><b><%= seat.stack %></b></div><% end %>
         <% else %><p class="empty-players">Пока никто не занял место.</p><% end %>
       </section>
       <section class="rail-panel ranks"><h2>Комбинации</h2>

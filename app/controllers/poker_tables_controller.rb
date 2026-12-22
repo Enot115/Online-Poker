@@ -5,10 +5,14 @@ class PokerTablesController < ApplicationController
     TableSeat.release_expired!
     @table = PokerTable.visible_to(current_user).find(params[:id])
     @table.with_lock do
-      @table.join!(current_user)
+      amount = params[:amount].to_s
+      raise PokerTable::InvalidBuyIn unless amount.empty? || amount.match?(/\A[1-9][0-9]{0,9}\z/)
+      @table.join!(current_user, amount: amount.empty? ? nil : amount.to_i)
       @table.start_hand_if_ready!
     end
     redirect_to table_path(@table), notice: "Вы заняли место за столом."
+  rescue PokerTable::InvalidBuyIn
+    redirect_to table_path(@table), alert: "Укажите бай-ин в пределах лимитов стола."
   rescue PokerTable::TableFullError
     redirect_to table_path(@table), alert: "За столом больше нет свободных мест."
   rescue PokerTable::AlreadySeatedError, ActiveRecord::RecordNotUnique
@@ -61,6 +65,19 @@ class PokerTablesController < ApplicationController
     redirect_to table_path(table), status: :see_other, alert: error.message
   rescue User::InsufficientChipsError
     redirect_to table_path(table), status: :see_other, alert: "Не хватает фишек на балансе. Уменьшите сумму или решите задачу."
+  end
+
+  def resume
+    table = PokerTable.open.visible_to(current_user).find(params[:id])
+    table.with_lock do
+      seat = table.table_seats.active.find_by!(user: current_user, id: params[:seat_id])
+      if seat.away?
+        seat.update!(missed_turns: 0, seen_at: Time.current)
+        table.record!("join", "#{current_user.name} вернулся в игру")
+        table.start_hand_if_ready! unless table.poker_hands.exists?
+      end
+    end
+    redirect_to table_path(table), status: :see_other
   end
 
   def heartbeat

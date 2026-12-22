@@ -10,7 +10,18 @@
     <button type="button" class="button button-quiet" id="sound-toggle">Звук</button>
   </div>
 </div>
-<% if @friends %>
+<% if @friends && @table.active? %>
+  <details class="club-tools">
+    <summary>Пригласить по ссылке · Настройки стола</summary>
+    <p>Ссылка действует 24 часа. Любой, кто её получит, сможет принять приглашение после входа.</p>
+    <div class="share-line">
+      <input readonly aria-label="Ссылка на стол" id="share-url" value="<%= room_link_url(@table, @table.signed_id(purpose: @table.link_purpose, expires_in: 24.hours)) %>">
+      <button type="button" class="button button-small" id="copy-room">Копировать</button>
+      <%= button_to "Сменить ссылку", rotate_room_path(@table), class: "button button-quiet button-small", form: {data: {turbo_confirm: "Отключить старые ссылки? Уже принятые приглашения сохранятся."}} %>
+    </div>
+    <p>Менять правила можно только за пустым столом.</p>
+    <%= render "pages/rules", room: @table %>
+  </details>
   <% if @friends.any? %>
     <%= form_with url: invite_path(@table), class: "invite-line" do |f| %>
       <%= f.select :friend_id, @friends.map { |u| ["#{u.name} · №#{u.id}", u.id] } %>
@@ -46,7 +57,7 @@
     </section>
   </aside>
   <div id="room-state" data-version="<%= @events.last&.id || 0 %>" data-seat="<%= @current_seat&.id %>" data-occupied="<%= @occupied&.id %>">
-    <div class="table-page-stats"><span>Блайнды<strong><%= @table.small_blind %> / <%= @table.big_blind %></strong></span><span>Игроки<strong><%= @seats.size %> из <%= @table.max_players %></strong></span><span><%= @current_seat ? "Ваш стек" : "Бай-ин" %><strong><bdi class="my-stack"><%= @current_seat ? @current_seat.stack : @table.buy_in %></bdi> ◈</strong></span></div>
+    <div class="table-page-stats"><span>Ход<strong><%= @table.turn_seconds %> с</strong></span><span>Блайнды<strong><%= @table.small_blind %> / <%= @table.big_blind %></strong></span><span>Игроки<strong><%= @seats.size %> из <%= @table.max_players %></strong></span><span><%= @current_seat ? "Ваш стек" : "Бай-ин" %><strong><bdi class="my-stack"><%= @current_seat ? @current_seat.stack : @table.buy_in %></bdi> ◈</strong></span></div>
     <% if @current_seat %>
       <details class="rebuy-box" id="rebuy-box" data-version="<%= @current_seat.rebuy_version %>">
         <summary>＋ Докупить фишки <span>На балансе <%= current_user.chip_balance %> ◈</span></summary>

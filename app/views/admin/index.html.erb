@@ -1,0 +1,46 @@
+<% content_for :title, "Управление клубом" %>
+<section class="admin-page">
+  <p class="eyebrow">MATHPOKER · УПРАВЛЕНИЕ</p>
+  <h1>Панель клуба</h1>
+  <nav><a href="#players">Игроки · <%= User.count %></a><a href="#rooms">Открытые столы · <%= PokerTable.open.count %></a><a href="#audit">Журнал действий</a></nav>
+  <section class="rail-panel" id="players">
+    <h2>Игроки</h2>
+    <%= form_with url: admin_path, method: :get do |f| %>
+      <%= f.search_field :q, value: @query, placeholder: "Имя, почта или номер", aria: {label: "Поиск игрока"} %>
+      <%= f.submit "Найти", class: "button button-small" %>
+    <% end %>
+    <p>Меняется только свободный баланс. При блокировке игрок покинет стол, остаток стека вернётся на баланс.</p>
+    <% @players.first(20).each do |u| %>
+      <article>
+        <div><strong><%= u.name %> · №<%= u.id %></strong> <%= "· Администратор" if u.club_admin? %><%= "· Заблокирован" if u.blocked? %><small><%= u.email %></small></div>
+        <%= form_with url: admin_player_path(u), data: {turbo_confirm: "Изменить свободный баланс игрока №#{u.id}?"} do |f| %>
+          <%= f.hidden_field :operation, value: "balance", id: nil %><%= f.hidden_field :previous, value: u.chip_balance, id: nil %><%= f.hidden_field :q, value: @query, id: nil %>
+          <%= f.number_field :balance, value: u.chip_balance, min: 0, max: 2147483647, required: true, id: nil, aria: {label: "Баланс игрока №#{u.id}"} %>
+          <%= f.submit "Сохранить", class: "button button-small" %>
+        <% end %>
+        <% unless u.club_admin? %>
+          <% label = u.blocked? ? "Разблокировать" : "Заблокировать" %>
+          <%= button_to label, admin_player_path(u), params: { operation: u.blocked? ? "unblock" : "block", q: @query }, form: {data: {turbo_confirm: "#{label} игрока №#{u.id}?"}}, class: "button button-quiet button-small" %>
+        <% end %>
+      </article>
+    <% end %>
+    <%= link_to "← Назад", admin_path(q: @query, page: @page - 1) if @page > 1 %>
+    <%= link_to "Далее →", admin_path(q: @query, page: @page + 1) if @players.size > 20 %>
+  </section>
+  <section class="rail-panel" id="rooms"><h2>Столы</h2>
+    <% @tables.first(30).each do |room| %>
+      <article>
+        <div><strong><%= room.name %> · №<%= room.id %></strong><small><%= room.owner_id ? "Создатель №#{room.owner_id}" : "Общий" %> · <%= room.active? ? "Открыт" : "Закрыт" %> · Мест занято <%= @counts[room.id].to_i %> / <%= room.max_players %></small></div>
+        <% if @counts[room.id].to_i.zero? %>
+          <%= button_to room.active? ? "Закрыть" : "Открыть", admin_table_path(room), params: {operation: room.active? ? "close" : "open"}, class: "button button-quiet button-small", form: {data: {turbo_confirm: "Изменить статус стола №#{room.id}?"}} %>
+        <% end %>
+      </article>
+    <% end %>
+    <%= link_to "← Назад", admin_path(table_page: @table_page - 1, anchor: "rooms") if @table_page > 1 %>
+    <%= link_to "Далее →", admin_path(table_page: @table_page + 1, anchor: "rooms") if @tables.size > 30 %>
+  </section>
+  <section class="rail-panel" id="audit"><h2>Последние действия</h2>
+    <% @events.each do |event| %><p><%= event.created_at.strftime("%d.%m %H:%M") %> · <%= event.description %></p><% end %>
+    <% if @events.empty? %><p>Здесь появятся изменения балансов, блокировки и действия со столами.</p><% end %>
+  </section>
+</section>
