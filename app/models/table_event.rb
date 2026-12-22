@@ -1,5 +1,11 @@
 class TableEvent < ApplicationRecord
   belongs_to :poker_table
+  REACTIONS = %w[😂 😎 😡 ❤️ 👏].freeze
+
+  def chat?
+    kind == "chat" || kind.start_with?("reaction:")
+  end
+
   after_create_commit do
     # Broadcast only a revision. Each browser fetches its own authorized view.
     Turbo::StreamsChannel.broadcast_update_to(poker_table, :changes,

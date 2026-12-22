@@ -1224,3 +1224,60 @@ h1 span { color: var(--green); }
   font-variant-numeric: tabular-nums;
 }
 .room-grid #turn-clock.urgent { color: #b52e23; }
+
+.room-settings, .table-reactions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap }
+.room-settings .button { padding:8px 12px; min-height:36px; font-size:13px }
+.table-reactions { margin:6px auto 0 }
+.table-reactions button {
+  width:40px; height:36px; background:#fff8e9; border:1px solid #d6c6a4;
+  border-radius:14px; cursor:pointer; font-size:20px; line-height:1; padding:0;
+}
+.table-reactions button:is(:hover,:focus-visible) { background:#ffe5a0; border-color:#ae8442 }
+.room-grid .table-seat .dealer-disc {
+  position:absolute; right:-7px; top:-7px; display:grid; place-items:center;
+  width:23px; height:23px; border-radius:50%; background:#fffbe8; color:#152e28;
+  font:900 13px/1 Manrope,sans-serif; border:2px solid #be9546; box-shadow:0 2px 6px #0006;
+}
+.room-grid .table-seat.is-folded .hole-cards { opacity:0 }
+.room-grid .table-seat:has(.seat-pop) { z-index:6 }
+.room-grid .table-effect {
+  position:absolute; z-index:8; pointer-events:none; left:50%; top:50%;
+  display:grid; place-items:center; line-height:1;
+}
+.room-grid .table-seat .seat-pop {
+  top:100%; transform:translate(-50%,5px); max-width:none; white-space:nowrap;
+  font:900 12px/1 Manrope,sans-serif; letter-spacing:.04em; border-radius:16px;
+  padding:7px 10px; background:#11382e; color:#fff9dd; border:1px solid #ddb76d;
+  box-shadow:0 4px 10px #001c1870;
+}
+.room-grid :is(.seat-you,.seat-bottom-left,.seat-bottom-right,.seat-observer) .seat-pop {
+  top:0; transform:translate(-50%, -115%);
+}
+.room-grid .seat-pop.prize { background:linear-gradient(#fff0a8,#e6b859); color:#312209; font-size:15px }
+.room-grid .seat-pop.all_in { background:#952a30; border-color:#ff9079 }
+.room-grid .seat-pop.reaction { font-size:25px; padding:5px 8px; background:#fff9e9 }
+.room-grid .flying-chip {
+  width:19px; height:19px; margin:-9px; border:3px dashed ivory; border-radius:50%;
+  background:radial-gradient(circle,#225d48 45%,#fff5b4 47% 54%,#21523a 57%);
+  box-shadow:0 2px #122c25,0 4px 6px #0006;
+}
+.room-grid .flying-chip:nth-child(odd) { background:radial-gradient(circle,#ac3730 45%,#fff6d0 47% 54%,#a83029 57%) }
+.room-grid .muck-card {
+  width:32px; height:46px; margin:-23px -16px; border:1px solid #dec68f;
+  border-radius:6px; color:white; background:repeating-linear-gradient(45deg,#244869,#244869 3px,#305879 3px,#305879 6px)
+}
+.room-grid .spark { color:#ffe291; text-shadow:0 0 7px #ffae00; font-size:16px }
+@media (prefers-reduced-motion:no-preference) {
+  .room-grid:not(.no-motion) .acting.time-warning { animation:mp-warning .8s ease-in-out infinite alternate }
+  @keyframes mp-warning {
+    from { outline-color:#e05c44; box-shadow:0 0 7px #dd3936 }
+    to { outline-color:#ff9684; box-shadow:0 0 24px 4px #ff4731 }
+  }
+}
+.room-grid.no-motion .playing-card, .room-grid.no-motion .playing-card::after { animation:none !important }
+.room-grid .seat-you .seat-pop { left:calc(50% + clamp(84px, 26vw, 110px)); top:12% }
+.room-grid .seat-you .seat-pop.reaction { top:25% }
+.room-grid .table-combo { z-index:1 }
+.room-grid .poker-table:has(.seat-bottom-right) .seat-you .seat-pop {
+  left:50%; top:4%; transform:translate(-50%,-100%);
+}

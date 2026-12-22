@@ -234,6 +234,26 @@ class CoreGameplayTest < ActionDispatch::IntegrationTest
     assert_equal 200, @user.reload.chip_balance
   end
 
+  test "seat reactions are rate limited and never exposed to observers" do
+    table = PokerTable.create!(name: "Friends", small_blind: 5, big_blind: 10, buy_in: 100)
+    sign_in(@user)
+    post chat_path(table), params: { body: "👏" }
+    assert_response :forbidden
+    @user.credit_chips!(100)
+    seat = table.join!(@user)
+    post chat_path(table), params: { body: "👏" }
+    assert_response :no_content
+    post chat_path(table), params: { body: "😎" }
+    assert_response :too_many_requests
+    get table_path(table)
+    assert_select "[data-react]", count: 5
+    assert_select "#chat-log [data-from='#{seat.id}'][data-emoji='👏']", count: 1
+    assert_select "#actions-log [data-kind^='reaction']", count: 0
+    observer = open_session
+    observer.get table_path(table)
+    assert_not_includes observer.response.body, "data-reaction-id"
+  end
+
   private
 
   def sign_in(user)

@@ -10,7 +10,7 @@
 <% other_positions = %w[seat-top seat-left seat-right seat-bottom-left seat-bottom-right seat-observer] %>
 <% other_seat_index = 0 %>
 
-<div id="game-view" data-hand-id="<%= hand&.id %>" data-street="<%= state["street"] %>">
+<div id="game-view" data-moves="<%= state.fetch("moves", []).to_json %>" data-combo="<%= best %>" data-hand-id="<%= hand&.id %>" data-street="<%= state["street"] %>">
   <div class="game-layout">
     <section class="game-column" aria-label="Игровой стол">
       <div class="poker-table-wrap">
@@ -37,10 +37,11 @@
             <% end %>
             <% stack = seat.stack %>
             <% show_cards = player && (seat.user_id == current_user&.id || (state["showdown"] && !player["folded"])) %>
-            <div class="table-seat <%= "acting" if player && player == current_player %> <%= position %> <%= "is-folded" if player&.dig("folded") %>">
+            <div data-chair="<%= seat.id %>" data-stack="<%= stack %>" data-bet="<%= player&.fetch("total_bet", 0).to_i %>" data-award="<%= player&.fetch("payout", 0).to_i %>" class="table-seat <%= "acting" if player && player == current_player %> <%= position %> <%= "is-folded" if player&.dig("folded") %>">
+              <% if player && player["user_id"] == state["dealer_user_id"] %><span class="dealer-disc" title="Дилер">D</span><% end %>
               <div class="avatar avatar-player"><%= seat.user.name.first.upcase %></div>
               <span><%= seat.user.name %><%= " (вы)" if seat.user_id == current_user&.id %></span>
-              <b><%= stack %><%= " · ALL-IN" if player && player["all_in"] && !state["finished"] %> <i>◈</i></b>
+              <b><span class="stack-value"><%= stack %></span><%= " · ALL-IN" if player && player["all_in"] && !state["finished"] %> <i>◈</i></b>
               <% if player %>
                 <div class="hole-cards" data-seat-id="<%= seat.id %>">
                   <% if show_cards %>
@@ -58,6 +59,13 @@
         </div>
       </div>
 
+      <% if current_seat %>
+        <div class="table-reactions" role="group" aria-label="Отправить эмоцию за столом">
+          <% TableEvent::REACTIONS.each_with_index do |emoji, i| %>
+            <button type="button" data-react="<%= emoji %>" aria-label="<%= ["Смех", "Круто", "Злость", "Сердце", "Аплодисменты"][i] %>"><%= emoji %></button>
+          <% end %>
+        </div>
+      <% end %>
       <% if hand&.state&.dig("last_action") %>
         <div class="turn-banner"><% if current_player %>
             <% remaining = (hand.turn_deadline - Time.current.to_f).clamp(0, PokerHand::TURN_LIMIT.to_i) %>

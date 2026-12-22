@@ -84,8 +84,14 @@ class PokerTablesController < ApplicationController
     text = params[:body].to_s.strip
     return head :unprocessable_entity unless text.length.in?(1..280)
     table.with_lock do
-      return head :forbidden unless table.table_seats.active.exists?(user: current_user)
-      table.record!("chat", "#{current_user.name} · #{text}")
+      seat = table.table_seats.active.find_by(user: current_user)
+      return head :forbidden unless seat
+      kind = "chat"
+      if TableEvent::REACTIONS.include?(text)
+        kind = "reaction:#{seat.id}"
+        return head :too_many_requests if table.table_events.where(kind: kind, created_at: 2.seconds.ago..).exists?
+      end
+      table.record!(kind, "#{current_user.name} · #{text}")
     end
     head :no_content
   end

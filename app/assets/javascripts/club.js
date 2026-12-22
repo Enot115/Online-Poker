@@ -4,9 +4,137 @@
   const get = id => document.getElementById(id)
   let audio, stop
   const enabled = () => localStorage.getItem('mpMute') !== '1'
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const motion = () => !reduced.matches && localStorage.getItem('mpStill') !== '1'
+  const chair = (view, id) => view.querySelector('[data-chair="' + id + '"]')
+  const labels = {check:'CHECK', call:'CALL', raise:'RAISE', fold:'FOLD', all_in:'ALL-IN'}
+  function offset(from, to) {
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect()
+    return (a.left + a.width/2 - b.left - b.width/2) + 'px ' +
+      (a.top + a.height/2 - b.top - b.height/2) + 'px'
+  }
+  function temporary(parent, style, text, frames, duration, delay = 0) {
+    const node = document.createElement('span')
+    node.className = 'table-effect ' + style
+    node.setAttribute('aria-hidden', 'true')
+    node.textContent = text
+    parent.append(node)
+    const anim = node.animate(frames, {duration, delay, fill:'backwards', easing:'ease-out'})
+    anim.oncancel = anim.onfinish = () => node.remove()
+  }
+  function bubble(seat, text, style, delay = 0) {
+    temporary(seat, 'seat-pop ' + style, text, [
+      {opacity:0,translate:'0 10px',scale:.7},
+      {opacity:1,translate:'0 0',scale:1.08,offset:.15},
+      {opacity:1,translate:'0 -3px',scale:1,offset:.78},
+      {opacity:0,translate:'0 -14px'}
+    ], 1250, delay)
+  }
+  function transfer(table, from, to, count, delay) {
+    const start = offset(from, table), end = offset(to, table)
+    for (let i=0; i<count; i++) {
+      temporary(table,'flying-chip','',[
+        {translate:start,opacity:0,scale:.6},
+        {opacity:1,offset:.12},
+        {transform:'translate(' + ((i%3-1)*11) + 'px,-16px) rotate(110deg)',offset:.52},
+        {opacity:1,offset:.85},
+        {translate:end,opacity:0,scale:.8,transform:'rotate(240deg)'}
+      ],450,delay+i*38)
+    }
+  }
+  function countChips(node, from, to, delay = 0) {
+    if (!node || !motion() || from === to || !Number.isFinite(from + to)) return
+    const start = performance.now() + delay
+    function frame(now) {
+      if (!node.isConnected) return
+      const t = motion() ? Math.min(1,Math.max(0,(now-start)/440)) : 1
+      node.textContent = Math.round(to + (from-to)*(1-t)**3)
+      if (t < 1) requestAnimationFrame(frame)
+    }
+    frame(performance.now())
+  }
+  function tableEffects(old, view) {
+    if (!view || !old || document.hidden || !motion()) return
+    const table = view.querySelector('.poker-table'), pot = table.querySelector('.pot-display strong')
+    const fresh = old.dataset.handId !== view.dataset.handId
+    const oldMoves = JSON.parse(old.dataset.moves || '[]')
+    const last = fresh ? 0 : oldMoves.at(-1)?.[0] || 0
+    const moves = JSON.parse(view.dataset.moves || '[]').filter(([n])=>n > last)
+    const dealer = table.querySelector('.dealer-disc')
+    const prior = old.querySelector('.dealer-disc')?.closest('[data-chair]')
+    const origin = prior && chair(view,prior.dataset.chair)
+    if (fresh && dealer && origin && !origin.contains(dealer)) {
+      dealer.animate([{translate:offset(origin,dealer),rotate:'-150deg'},{translate:'0 0',rotate:'0deg'}],
+        {duration:520,easing:'ease-out'})
+    }
+    const showdown = !fresh && [...table.querySelectorAll('.hole-cards')].some(h =>
+      h.querySelector(':not(.card-back)') && chair(old,h.dataset.seatId)?.querySelector('.card-back'))
+    const payoutDelay = showdown ? 1750 : 650
+    table.querySelectorAll('[data-chair]').forEach(seat => {
+      const was = chair(old,seat.dataset.chair)
+      if (!was) seat.animate([{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}],{duration:320})
+      const won = +seat.dataset.award
+      const paid = won && (fresh || !Number(was?.dataset.award))
+      if (was) {
+        const delay = paid ? payoutDelay+290 : 0
+        countChips(seat.querySelector('.stack-value'),+was.dataset.stack,+seat.dataset.stack,delay)
+        if (seat.matches('.seat-you')) {
+          countChips(get('room-state').querySelector('.my-stack'),+was.dataset.stack,+seat.dataset.stack,delay)
+        }
+      }
+      if (paid) {
+        transfer(table,pot,seat,7,payoutDelay)
+        bubble(seat,'♛  +' + won,'prize',payoutDelay+350)
+        seat.animate([{boxShadow:'0 0 0 2px #efc756'},{boxShadow:'0 0 26px 5px #ffcf52'},{boxShadow:'0 0 0 2px #efc756'}],
+          {duration:750,iterations:3,delay:payoutDelay+300})
+      }
+    })
+    if (fresh) table.querySelectorAll('[data-chair][data-bet]:not([data-bet="0"])').forEach(seat =>
+      transfer(table,seat,pot,2,210))
+    moves.forEach(([,id,kind],i) => {
+      const seat = chair(view,id)
+      if (!seat || !labels[kind]) return
+      const delay = Math.min(i*100,300)
+      bubble(seat,labels[kind],kind,delay)
+      if (['raise','call','all_in'].includes(kind)) transfer(table,seat,pot,kind==='all_in'?9:3,delay)
+      if (kind==='all_in') seat.animate([{boxShadow:'0 0 0 #f43'},{boxShadow:'0 0 25px 6px #ff413b'},{boxShadow:'0 0 0 #f43'}],
+        {duration:600,iterations:2,delay})
+      if (kind==='fold') {
+        const target = dealer || pot
+        const cards = seat.querySelector('.hole-cards')
+        if (cards) {
+          cards.animate([{opacity:1,transform:'rotateY(0)'},{opacity:1,transform:'rotateY(90deg)',offset:.3},
+            {opacity:0,transform:'rotateY(90deg)'}],{duration:450,delay,fill:'backwards'})
+          for (let j=0;j<2;j++) temporary(table,'muck-card','◆',[
+            {translate:offset(cards,table),opacity:0,transform:'rotateY(90deg)'},
+            {opacity:1,transform:'rotateY(0deg)',offset:.25},
+            {translate:offset(target,table),opacity:0,transform:'rotate(40deg) scale(.5)'}
+          ],430,delay+125+j*55)
+        }
+      }
+    })
+    const badge = table.querySelector('.table-combo')
+    const combo = +view.dataset.combo
+    if (badge && (fresh || old.dataset.combo!==view.dataset.combo)) {
+      const delay = fresh ? 820 : 350
+      table.querySelectorAll('.combo-card').forEach((card,i) => card.animate([
+        {filter:'brightness(1)'},{filter:'brightness(1.25) drop-shadow(0 0 9px #ffcc45)'},{filter:'brightness(1)'}
+      ],{delay:delay+i*90,duration:540}))
+      if (combo>=7) {
+        const center = offset(badge,table)
+        for(let i=0;i<18;i++) {
+          const angle = i*Math.PI/9
+          temporary(table,'spark','✦',[
+            {translate:center,opacity:0,transform:'scale(.3)'},{opacity:1,offset:.25},
+            {translate:center,opacity:0,transform:'translate('+Math.cos(angle)*115+'px,'+Math.sin(angle)*57+'px) scale(1.3)'}
+          ],900,delay+i*13)
+        }
+      }
+    }
+  }
   // Compare rendered hands, not event numbers: chat and bets also redraw the room.
   function animateCards(previous, view) {
-    if (!view?.dataset.handId || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!view?.dataset.handId || document.hidden || !motion()) return
     const fresh = previous?.dataset.handId !== view.dataset.handId
     if (!previous && view.dataset.street !== 'preflop') return
 
@@ -27,7 +155,7 @@
         const old = previous.querySelector('.hole-cards[data-seat-id="' + hand.dataset.seatId + '"]')
         if (!old?.querySelector('.card-back')) return
         hand.querySelectorAll('.playing-card:not(.card-back)').forEach((card, j) =>
-          flip(card, revealed.length * 95 + i * 55 + j * 70))
+          flip(card, revealed.length * 95 + i * 160 + j * 75))
       })
       return
     }
@@ -80,7 +208,36 @@
       if (last !== null) events.filter(e=>+e.dataset.event > +last).slice(0,5).reverse().forEach((e,i)=>play(e.dataset.kind,i*.13))
       if (events.length) sessionStorage.setItem(key, events[0].dataset.event)
     }
+    let cleanupMotion
     if (room) {
+      const toggleMotion = get('motion-toggle')
+      const updateMotion = () => {
+        room.classList.toggle('no-motion', !motion())
+        toggleMotion.textContent = motion() ? 'Анимации вкл.' : 'Анимации выкл.'
+        toggleMotion.setAttribute('aria-pressed',String(motion()))
+        toggleMotion.disabled = reduced.matches
+        toggleMotion.title = reduced.matches ? 'Анимации отключены в настройках устройства' : ''
+        if (!motion()) room.getAnimations({subtree:true}).forEach(a=>a.cancel())
+      }
+      toggleMotion.onclick = () => {
+        localStorage.setItem('mpStill', motion() ? '1' : '0')
+        updateMotion()
+      }
+      updateMotion()
+      reduced.addEventListener('change', updateMotion)
+      cleanupMotion = () => reduced.removeEventListener('change', updateMotion)
+      room.onclick = async event => {
+        const button = event.target.closest('[data-react]')
+        if (!button || !room.contains(button)) return
+        const body = new FormData(chat)
+        body.set('body',button.dataset.react)
+        try {
+          const res = await fetch(chat.action,{method:'POST',body,headers:{'X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content}})
+          if (res.status===429) return notify('Подождите пару секунд перед следующей эмоцией.')
+          if (!res.ok || res.redirected) throw Error()
+          sync()
+        } catch { notify('Не удалось отправить эмоцию.',true) }
+      }
       animateCards(null, get('game-view'))
       const label = () => toggle.textContent = enabled() ? '♫ Звук вкл.' : 'Звук выкл.'
       label()
@@ -167,6 +324,7 @@
         if (!next || +next.dataset.version < +old.dataset.version) return
         const seatChanged = next.dataset.occupied !== old.dataset.occupied || next.dataset.seat !== old.dataset.seat
         if (!seatChanged && next.dataset.version === old.dataset.version) return
+        const lastVersion = +old.dataset.version
         const log=get('chat-log'), bottom=log.scrollHeight-log.scrollTop-log.clientHeight<35
         log.replaceChildren(...doc.getElementById('chat-log').childNodes)
         log.scrollTop = bottom ? log.scrollHeight : chatOffset
@@ -184,13 +342,24 @@
             const amount = replacement.querySelector('#amount')
             if (amount) amount.value = panel.querySelector('#amount')?.value ?? amount.value
           }
+          const getHeaderBalance = () => document.querySelector('.header-balance strong')
+          const oldBalance = Number(getHeaderBalance()?.textContent)
           old.replaceWith(next)
           tickTurn()
           animateCards(old.querySelector('#game-view'), get('game-view'))
           if (focused) replacement.querySelector('#amount')?.focus({preventScroll:true})
           document.querySelector('.header-balance').replaceWith(doc.querySelector('.header-balance'))
+          countChips(getHeaderBalance(),oldBalance,Number(getHeaderBalance()?.textContent))
           announce()
+          tableEffects(old.querySelector('#game-view'),get('game-view'))
         } else old.dataset.version=next.dataset.version
+        if (motion() && !document.hidden && !seatChanged) {
+          log.querySelectorAll('[data-reaction-id]').forEach(item => {
+            if (+item.dataset.reactionId <= lastVersion) return
+            const seat = chair(room,item.dataset.from)
+            if (seat) bubble(seat,item.dataset.emoji,'reaction')
+          })
+        }
       } finally {
         if (room && y > 0) {
           const page = document.querySelector('main')
@@ -305,6 +474,7 @@
       if (node.textContent !== label) node.textContent = label
       node.style.setProperty('--time-left', (100 * left / Number(node.dataset.limit)) + '%')
       node.classList.toggle('urgent', left <= 5000)
+      room.querySelector('.table-seat.acting')?.classList.toggle('time-warning',left <= 5000)
       // The server alone decides when to check or fold.
       if (now >= retryAt && !busy && !submitting) {
         retryAt = now + 2000
@@ -328,6 +498,7 @@
     }
     stop=()=>{
       stopped=true
+      cleanupMotion?.()
       window.removeEventListener('submit',submitInPlace,true)
       clearTimeout(toastTimer)
       clearInterval(turnClock)

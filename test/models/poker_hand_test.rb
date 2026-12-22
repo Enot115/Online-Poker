@@ -17,6 +17,11 @@ class PokerHandTest < ActiveSupport::TestCase
   end
 
   test "plays all streets and pays the showdown winner" do
+    # Guarantee a single winner here. The next test covers a tied board.
+    @hand.state["players"].first["hole_cards"] = %w[AC AD]
+    @hand.state["players"].last["hole_cards"] = %w[KC KD]
+    @hand.state["deck"] = %w[6S AS AH 5D 7D 8H 2C 3C]
+    @hand.save!
     20.times do
       state = @hand.reload.state
       break if state["finished"]
@@ -30,11 +35,26 @@ class PokerHandTest < ActiveSupport::TestCase
     assert state["finished"]
     assert_equal 5, state["board"].size
     assert_equal 0, state["pot"]
-    assert_equal 1, state["winner_ids"].size
+    assert_equal [@players.first.id], state["winner_ids"]
+    assert_equal 40, state["players"].first["payout"]
     assert_equal 400, @table.table_seats.sum(:stack)
     assert_equal @table.buy_in + @table.big_blind,
       @table.table_seats.find_by!(user_id: state["winner_ids"].first).stack
     assert_not_nil @hand.reload.finished_at
+  end
+
+  test "a shared board pays both players and exposes only public move data" do
+    @hand.state["players"].first["hole_cards"] = %w[2C 3D]
+    @hand.state["players"].last["hole_cards"] = %w[4C 5D]
+    @hand.state["deck"] = %w[6D AS KS QS 7D JS 8D TS]
+    @hand.save!
+    @hand.act!(user: @players.first, action: "all_in")
+    @hand.act!(user: @players.last, action: "call")
+    state = @hand.reload.state
+    assert_equal [200, 200], state["players"].map { |p| p["payout"] }
+    assert_equal [200, 200], @table.table_seats.order(:id).pluck(:stack)
+    assert_equal [[1, state["players"].first["seat_id"], "all_in"],
+                  [2, state["players"].last["seat_id"], "all_in"]], state["moves"]
   end
 
   test "fold ends the hand and awards the pot to the remaining player" do

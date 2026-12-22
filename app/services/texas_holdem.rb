@@ -222,6 +222,7 @@ class TexasHoldem
   end
 
   def award_uncontested_pot(state, player)
+    player["payout"] = state["pot"]
     player["stack"] += state["pot"]
     state["winner_ids"] = [player["user_id"]]
     state["winner_hands"] = [{ "user_id" => player["user_id"], "name" => player["name"], "hand" => "Без вскрытия" }]
@@ -286,7 +287,11 @@ class TexasHoldem
 
   def distribute(winners, amount)
     share, remainder = amount.divmod(winners.size)
-    winners.each_with_index { |player, index| player["stack"] += share + (index < remainder ? 1 : 0) }
+    winners.each_with_index do |player, index|
+      award = share + (index < remainder ? 1 : 0)
+      player["stack"] += award
+      player["payout"] = player.fetch("payout", 0) + award
+    end
   end
 
   def finish(state)

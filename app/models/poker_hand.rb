@@ -73,13 +73,21 @@ class PokerHand < ApplicationRecord
       # Commit the automatic move instead of accepting a late bet.
       next apply_timeout! if turn_expired?
       result = TexasHoldem.new(table: poker_table, seats: []).act(state:, user_id: user.id, action:, raise_to:)
-      store_result!(result)
+      store_result!(result, move: action)
       poker_table.record!(action.to_s, result["action_text"] || result["last_action"])
     end
     state
   end
 
-  def store_result!(result)
+  def store_result!(result, move: nil)
+    # A browser can receive several moves in one update. Keep only public
+    # action data, keyed by seat and sequence, never by display name.
+    if move
+      actor = result["players"].find { |p| p["user_id"] == state["current_player_id"] }
+      result["move_number"] = state.fetch("move_number", 0) + 1
+      label = actor["all_in"] ? "all_in" : move.to_s
+      result["moves"] = (state.fetch("moves", []) + [[result["move_number"], actor["seat_id"], label]]).last(12)
+    end
     update!(state: result, finished_at: (Time.current if result["finished"]))
     settle_seats!
     if result["finished"]
@@ -112,7 +120,7 @@ class PokerHand < ApplicationRecord
     result = TexasHoldem.new(table: poker_table, seats: []).act(state:, user_id: player["user_id"], action:)
     message = "Время вышло · #{result.fetch('action_text')}"
     result["last_action"] = message unless result["finished"]
-    store_result!(result)
+    store_result!(result, move: action)
     poker_table.record!(action, message)
   end
 end
