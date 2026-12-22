@@ -48,12 +48,11 @@
 
   <aside class="lobby-rail">
     <section class="earn-card">
-      <div class="earn-card-top"><span class="earn-icon" aria-hidden="true">＋</span><span class="tag tag-light">КАЖДЫЙ ЧАС</span></div>
+      <div class="earn-card-top"><span class="earn-icon" aria-hidden="true">＋</span><span class="tag tag-light">БЕЗ ОЖИДАНИЯ</span></div>
       <p class="eyebrow">НЕ ХВАТАЕТ ФИШЕК?</p><h2>Решите пример.<br>Продолжайте игру.</h2>
       <p>Правильный ответ пополнит игровой баланс.</p>
-      <div class="earn-reward"><span>За три задачи</span><strong>+<%= @tasks.sum(&:reward_chips) %> <i>◈</i></strong></div>
+      <div class="earn-reward"><span>За один ответ</span><strong>+<%= DailyChallenge::REWARDS.values.flatten.minmax.join("–") %> <i>◈</i></strong></div>
       <%= link_to "Перейти к задаче", earn_chips_path, class: "button button-light button-wide" %>
-      <div class="progress-label"><span>Задачи часа</span><span><%= @done %> / <%= @tasks.size %></span></div><div class="progress-track"><span class="<%= "is-complete" if @done == @tasks.size %>"></span></div>
     </section>
 
     <section class="quick-profile">

@@ -109,10 +109,11 @@
               <span>Вы уже играете за столом «<%= @occupied.poker_table.name %>». Для перехода сначала покиньте его.</span>
               <%= link_to "К своему столу", table_path(@occupied.poker_table_id), class: "button button-small" %>
             <% elsif !table.active? %><span>Стол закрыт</span>
-            <% elsif table.poker_hands.active.exists? %><span>Идёт раздача. Вход будет доступен после её завершения.</span>
             <% elsif seats.size >= table.max_players %><span>Свободных мест нет</span>
             <% elsif current_user.chip_balance < table.buy_in %><%= link_to "Заработать фишки", earn_chips_path, class: "button button-small" %>
-            <% else %><%= button_to "Занять место", join_table_path(table), method: :post, class: "button button-small" %><% end %>
+            <% else %>
+              <% if hand && !hand.finished_at %><span>Вы получите карты со следующей раздачи.</span><% end %>
+              <%= button_to "Занять место", join_table_path(table), method: :post, class: "button button-small" %><% end %>
           </div>
         </div>
       <% else %>

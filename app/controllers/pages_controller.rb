@@ -12,7 +12,7 @@ class PagesController < ApplicationController
   end
 
   def earn
-    @tasks = DailyChallenge.tasks
+    @tasks = DailyChallenge.tasks(current_user)
 
     week_start = Date.current.beginning_of_week
     week_dates = 7.times.map { |offset| week_start + offset.days }
@@ -20,7 +20,7 @@ class PagesController < ApplicationController
       current_user.challenge_completions
         .joins(:daily_challenge)
         .where(daily_challenges: { active_on: week_dates })
-        .pluck("daily_challenges.active_on")
+        .distinct.pluck("daily_challenges.active_on")
     else
       []
     end
@@ -38,7 +38,7 @@ class PagesController < ApplicationController
 
   def profile
     @table_visit_count = 0
-    @challenge_completions = []
+    @completion_count = 0
     @earned_chips = 0
     @activity = []
     @active_seat = nil
@@ -47,9 +47,11 @@ class PagesController < ApplicationController
 
     table_seats = current_user.table_seats.includes(:poker_table).order(created_at: :desc)
     @table_visit_count = table_seats.count
-    @challenge_completions = current_user.challenge_completions.includes(:daily_challenge).order(created_at: :desc).to_a
-    @earned_chips = @challenge_completions.sum(&:reward_chips)
-    @activity = (table_seats.to_a + @challenge_completions).sort_by(&:created_at).reverse.first(8)
-    @active_seat = current_user.table_seats.active.includes(:poker_table).first
+    @active_seat = table_seats.active.first
+    completions = current_user.challenge_completions
+    @completion_count = completions.count
+    @earned_chips = completions.sum(:reward_chips)
+    recent = completions.includes(:daily_challenge).order(created_at: :desc).limit(8)
+    @activity = (table_seats.limit(8).to_a + recent.to_a).sort_by(&:created_at).reverse.first(8)
   end
 end

@@ -1,34 +1,22 @@
 <% content_for :title, "Задача на фишки" %>
-<% content_for :head do %>
-  <%= javascript_include_tag "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js", defer: true %>
-<% end %>
 
-<div class="screen-topline"><%= link_to "← Лобби", root_path, class: "back-link" %><span class="prototype-label"><span></span> ПОЧАСОВЫЙ ЧЕЛЛЕНДЖ</span></div>
-<section class="earn-page-heading"><p class="eyebrow">ИГРАЙТЕ БЕЗ ДЕНЕЖНЫХ ПОПОЛНЕНИЙ</p><h1>Фишки за <span>смекалку.</span></h1><p class="screen-lead">Каждый час три задачи. За каждую начисляется отдельная награда.</p></section>
+<div class="screen-topline"><%= link_to "← Лобби", root_path, class: "back-link" %><span class="prototype-label"><span></span> ЗАДАЧИ ЗА ФИШКИ</span></div>
+<section class="earn-page-heading"><p class="eyebrow">ИГРАЙТЕ БЕЗ ДЕНЕЖНЫХ ПОПОЛНЕНИЙ</p><h1>Фишки за <span>смекалку.</span></h1><p class="screen-lead">Выберите сложность. За верный ответ вы сразу получите фишки и новый пример с другой наградой.</p></section>
 
 <div class="earn-page-grid">
   <div>
   <% @tasks.each do |task| %>
-  <% completed = logged_in? && task.challenge_completions.exists?(user: current_user) %>
   <section class="challenge-card" style="margin-bottom:18px">
-    <% if task %>
-      <div class="challenge-card-head"><div><span class="challenge-kicker">ЗАДАЧА ЧАСА</span><h2><%= task.title %></h2></div><span class="difficulty-tag"><i></i> <%= ["Сложная","Лёгкая","Средняя"][task.tier] %></span></div>
-    <div class="challenge-progress"><span>Новая задача каждый час</span><span>Награда: <%= task.reward_chips %> фишек</span></div>
-      <div class="problem-stage"><span class="problem-label"><%= task.tier == 2 ? "Найдите x" : "Вычислите значение" %></span><div class="equation">\[<%= task.prompt %>\]</div><span class="problem-decoration">∫</span></div>
-      <% if logged_in? && !completed %>
+      <div class="challenge-card-head"><div><span class="challenge-kicker">ЗАДАЧА</span><h2><%= task.title %></h2></div><span class="difficulty-tag"><i></i> <%= ["Сложная","Лёгкая","Средняя"][task.tier] %></span></div>
+      <div class="problem-stage"><span class="problem-label"><%= task.tier == 2 ? "Найдите x" : "Вычислите значение" %></span><div class="equation"><%= task.prompt %></div><span class="problem-decoration">∫</span></div>
+      <% if logged_in? %>
         <%= form_with url: solve_daily_challenge_path, method: :post, class: "answer-form" do %>
-          <%= hidden_field_tag :challenge_id, task.id, id: nil %><%= label_tag "answer_#{task.id}", "Ваш ответ" %><%= number_field_tag :answer, nil, id: "answer_#{task.id}", required: true, inputmode: "numeric", placeholder: "Введите число" %><button type="submit" class="button">Проверить ответ <span aria-hidden="true">→</span></button>
+          <%= hidden_field_tag :challenge_id, task.revision, id: nil %><%= label_tag "answer_#{task.revision}", "Ваш ответ" %><%= number_field_tag :answer, nil, id: "answer_#{task.revision}", required: true, inputmode: "numeric", placeholder: "Введите число" %><button type="submit" class="button">Проверить ответ <span aria-hidden="true">→</span></button>
         <% end %>
-      <% elsif completed %>
-        <p class="challenge-completed">Задача решена. Награда уже зачислена.</p>
       <% else %>
         <p class="challenge-sign-in">Чтобы получить награду, <%= link_to "войдите в аккаунт", login_path %>.</p>
       <% end %>
       <div class="challenge-reward"><span class="reward-icon" aria-hidden="true">◈</span><span>Награда за верный ответ<small>Зачисляется на игровой баланс</small></span><strong>+<%= task.reward_chips %></strong></div>
-    <% else %>
-      <h2>Задачи на сегодня пока нет</h2>
-      <p>Загляните позже, чтобы пополнить игровой баланс.</p>
-    <% end %>
   </section>
   <% end %></div>
   <aside class="earn-side-column">

@@ -10,5 +10,3 @@
     table.max_players = 6
   end
 end
-
-DailyChallenge.current_hour
