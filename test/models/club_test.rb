@@ -15,16 +15,6 @@ class ClubTest < ActiveSupport::TestCase
     assert_not PokerTable.visible_to(nil).exists?(@room.id)
   end
 
-  test "three independent rewards per hour" do
-    tasks = DailyChallenge.tasks
-    assert_equal [250, 500, 1000], tasks.map(&:reward_chips)
-    tasks.each do |task|
-      assert task.solve!(user: @a, answer: task.answer)
-      assert_not task.solve!(user: @a, answer: task.answer)
-    end
-    assert_equal 2250, @a.reload.chip_balance
-  end
-
   test "a short all-in and a departure conserve chips" do
     seat = @room.join!(@a)
     @room.join!(@b)

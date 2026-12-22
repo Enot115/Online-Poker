@@ -570,7 +570,7 @@ h1 span { color: var(--green); }
 .problem-stage { position: relative; min-height: 180px; display: grid; align-content: center; justify-items: center; gap: 15px; overflow: hidden; border: 1px solid #e2e9dc; border-radius: 4px; background: radial-gradient(ellipse at 50% 20%, #f6f8f0, #eaf0e5); }
 .problem-label { color: #738074; font-size: 11px; }
 .equation { max-width: 100%; overflow-x: auto; padding: 0 8px; color: #23382a; font: 700 38px "Manrope", sans-serif; }
-.equation mjx-container[display="true"] { min-width: max-content; margin: 0 auto !important; }
+
 .equation small { padding: 0 3px; color: #7a9578; font-size: 21px; }
 .equation b { color: var(--green); }
 .problem-decoration { position: absolute; right: 22px; bottom: -38px; color: #dfe8d9; font: 100px "Manrope", sans-serif; transform: rotate(-14deg); }
@@ -968,7 +968,7 @@ h1 span { color: var(--green); }
   background: radial-gradient(ellipse at 50% 20%, #315b42, #19382b);
 }
 .club-shell .problem-label { color: #d5ddc9; }
-.club-shell .equation { color: #f3eddb; font-size: 30px; }
+.club-shell .equation { color: #f3eddb; font-size: clamp(18px, 5vw, 30px); text-align: center; text-wrap: balance; }
 .club-shell .equation small, .club-shell .equation b { color: #e0c27b; }
 .club-shell .problem-decoration { color: rgba(224, 194, 123, 0.16); }
 .club-shell .challenge-reward {

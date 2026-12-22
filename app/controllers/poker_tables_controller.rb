@@ -15,8 +15,6 @@ class PokerTablesController < ApplicationController
     occupied = TableSeat.active.find_by(user_id: current_user.id)
     raise unless occupied
     redirect_to table_path(occupied.poker_table_id), alert: "У вас уже есть место за столом «#{occupied.poker_table.name}». Чтобы сменить стол, сначала покиньте его."
-  rescue PokerTable::HandInProgressError
-    redirect_to table_path(@table), alert: "Нельзя занять место во время раздачи."
   rescue User::InsufficientChipsError
     redirect_to table_path(@table), alert: "Не хватает фишек для входа за этот стол."
   end

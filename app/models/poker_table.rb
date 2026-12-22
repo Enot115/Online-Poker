@@ -1,7 +1,6 @@
 class PokerTable < ApplicationRecord
   class TableFullError < StandardError; end
   class AlreadySeatedError < StandardError; end
-  class HandInProgressError < StandardError; end
 
   has_many :table_seats, dependent: :destroy
   has_many :players, through: :table_seats, source: :user
@@ -32,7 +31,6 @@ class PokerTable < ApplicationRecord
       # Competing joins lock different tables but share the same user row.
       user.lock!
       raise AlreadySeatedError if TableSeat.active.exists?(user_id: user.id)
-      raise HandInProgressError, "A hand is already in progress" if poker_hands.active.exists?
       raise TableFullError, "Table is full" if table_seats.active.count >= max_players
 
       transaction do

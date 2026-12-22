@@ -2,103 +2,71 @@ class DailyChallenge < ApplicationRecord
   has_many :challenge_completions, dependent: :destroy
   has_many :completing_users, through: :challenge_completions, source: :user
 
-  validates :title, :prompt, :answer, presence: true
-  validates :active_on, presence: true, uniqueness: { scope: [:hour, :tier] }
-  validates :hour, presence: true, numericality: { only_integer: true, in: 0..23 }
+  validates :title, :prompt, :answer, :active_on, presence: true
+  validates :hour, numericality: { only_integer: true, in: 0..23 }, allow_nil: true
   validates :reward_chips, numericality: { only_integer: true, greater_than: 0 }
 
-  def self.tasks
-    slot = Time.current.beginning_of_hour
-    a = 12 + (slot.to_date.jd + slot.hour) % 39
-    b = 3 + slot.hour % 9
-    simple = [["Разминка", "#{a} + #{b} × 4", a + b * 4, 250],
-              ["Уравнение", "3x − #{b} = #{3*a - b}", a, 500]]
-    tasks = simple.each_with_index.map do |(title, prompt, answer, reward), i|
-      keys = { active_on: slot.to_date, hour: slot.hour, tier: i + 1 }
-      find_by(keys) || create_or_find_by!(keys) do |r|
-        r.assign_attributes(title:, prompt:, answer: answer.to_s, reward_chips: reward)
+  REWARDS = { 1 => [150, 200, 250], 2 => [350, 425, 500], 0 => [750, 875, 1000] }.freeze
+  attr_reader :revision
+
+  def self.tasks(user)
+    REWARDS.keys.map { |tier| next_task(user, tier) }
+  end
+
+  # Only solved tasks are persisted. A reload or another tab gets the same
+  # problem until the player's last completion for this tier changes.
+  def self.next_task(user, tier)
+    previous = user.completed_challenges.where(tier: tier).order("daily_challenges.id DESC").first if user
+    new(tier: tier, active_on: Date.current).generate(user, previous)
+  end
+
+  def generate(user, previous)
+    @revision = "#{tier}-#{user&.id}-#{previous&.id || 0}"
+    random = Random.new(Digest::SHA256.hexdigest("#{Rails.application.secret_key_base}/#{revision}").to_i(16))
+    self.reward_chips = (REWARDS.fetch(tier) - [previous&.reward_chips]).sample(random: random)
+    last_prompt = previous&.prompt
+    loop do
+      a = random.rand(3..30)
+      b = random.rand(2..12)
+      c = random.rand(2..9)
+      alternate = random.rand(2).zero?
+      self.title, self.prompt, self.answer = case tier
+      when 1
+        if alternate
+          ["Разминка", "(#{a} + #{b}) × #{c}", (a + b) * c]
+        else
+          ["Разминка", "#{a} + #{b} × #{c}", a + b * c]
+        end
+      when 2
+        if alternate
+          ["Уравнение", "#{c}(x + #{b}) = #{c * (a + b)}", a]
+        else
+          ["Уравнение", "#{c}x + #{b} = #{c * a + b}", a]
+        end
+      when 0
+        power = random.rand(2..5)
+        exponent = "⁰¹²³⁴⁵"[power]
+        term = alternate ? "#{b}" : "#{2 * b}x"
+        ["Определённый интеграл", "∫₀¹ (#{a * (power + 1)}x#{exponent} + #{term}) dx", a + b]
       end
+      break if prompt != last_prompt
     end
-    tasks << current_hour(slot)
+    self
   end
 
-  def self.current_hour(slot = Time.current.beginning_of_hour)
-    date = slot.to_date
-    hour = slot.hour
-    challenge = find_by(active_on: date, tier: 0, hour:)
-    if challenge
-      # Keep the existing question and completion IDs across a mid-hour deployment.
-      if challenge.reward_chips == 100 && challenge.prompt.start_with?("\\int")
-        challenge.update!(reward_chips: 1000)
-      end
-      return challenge
-    end
+  def self.submit(user:, revision:, answer:)
+    tier = REWARDS.keys.find { |key| revision.to_s.start_with?("#{key}-") }
+    return :stale unless tier
 
-    attributes = attributes_for_slot(slot)
-    create_or_find_by!(active_on: date, tier: 0, hour:) do |record|
-      record.assign_attributes(attributes)
+    user.with_lock do
+      task = next_task(user, tier)
+      next :stale unless task.revision == revision
+      next :incorrect unless task.answer == answer.to_s.strip
+
+      task.save!
+      task.challenge_completions.create!(user:, reward_chips: task.reward_chips)
+      user.credit_chips!(task.reward_chips)
+      task.reward_chips
     end
   end
-
-  def solve!(user:, answer:)
-    with_lock do
-      return false unless answer.to_s.strip == self.answer
-      return false if challenge_completions.exists?(user:)
-
-      transaction do
-        challenge_completions.create!(user:, reward_chips:)
-        user.credit_chips!(reward_chips)
-      end
-      true
-    end
-  end
-
-  def self.attributes_for_slot(slot)
-    variation = ((slot.to_date.jd * 24 + slot.hour) % 97) + 1
-
-    case slot.hour % 4
-    when 0
-      exponent = 3 + 2 * (variation % 5)
-      leading = 2 + (variation % 9)
-      linear = 3 + (variation % 7)
-      {
-        title: "Интеграл с многочленом",
-        prompt: "\\int_0^1\\left(#{leading * (exponent + 1)}x^{#{exponent}}+#{2 * linear}x\\right)\\,dx",
-        answer: (leading + linear).to_s,
-        reward_chips: 1000
-      }
-    when 1
-      x_exponent = 1 + (variation % 4)
-      y_exponent = 1 + ((variation / 3) % 4)
-      result = 2 + (variation % 19)
-      coefficient = result * (x_exponent + 1) * (y_exponent + 1)
-      {
-        title: "Двойной интеграл",
-        prompt: "\\int_0^1\\int_0^1 #{coefficient}x^{#{x_exponent}}y^{#{y_exponent}}\\,dy\\,dx",
-        answer: result.to_s,
-        reward_chips: 1000
-      }
-    when 2
-      exponent = 3 + 2 * (variation % 5)
-      multiplier = 2 + (variation % 23)
-      {
-        title: "Интегрирование по частям",
-        prompt: "\\int_0^1 #{multiplier}e^x\\left((x-1)^{#{exponent}}+#{exponent}(x-1)^{#{exponent - 1}}\\right)\\,dx",
-        answer: multiplier.to_s,
-        reward_chips: 1000
-      }
-    else
-      x_exponent = 1 + (variation % 3)
-      y_exponent = 1 + ((variation / 3) % 3)
-      result = 3 + (variation % 17)
-      coefficient = result * (y_exponent + 1) * (x_exponent + y_exponent + 2)
-      {
-        title: "Интеграл по треугольной области",
-        prompt: "\\int_0^1\\int_0^x #{coefficient}x^{#{x_exponent}}y^{#{y_exponent}}\\,dy\\,dx",
-        answer: result.to_s,
-        reward_chips: 1000
-      }
-    end
-  end
-  private_class_method :attributes_for_slot
 end
